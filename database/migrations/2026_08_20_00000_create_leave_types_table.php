@@ -7,16 +7,26 @@ use App\Enums\LeaveType;
 
 return new class extends Migration
 {
-    public function up()
+    public function up(): void
     {
         Schema::create('leave_types', function (Blueprint $table) {
             $table->id();
-            $table->string('code'); 
-            $table->string('name'); 
-            $table->string('description'); 
+
+            $table->string('name');
+
+            $table->text('description')->nullable();
+
+            $table->boolean('is_paid')->default(true);
+
+            $table->unsignedInteger('max_days')->nullable();
+
+            $table->boolean('is_active')->default(true);
+
             $table->timestamps();
+            $table->softDeletes();
         });
     }
+
 
     public function down()
     {

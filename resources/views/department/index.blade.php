@@ -43,6 +43,21 @@
                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
                             <p id="error-name" class="text-red-600 text-sm hidden"></p>
                         </div>
+
+                        <div class="mb-4">
+                            <label for="description" class="block text-sm font-semibold text-gray-700">
+                                Mô tả
+                            </label>
+
+                            <textarea name="description"
+                                    id="description"
+                                    data-error="error-description"
+                                    rows="3"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                                    placeholder="Nhập mô tả loại nghỉ phép..."></textarea>
+
+                            <p id="error-description" class="text-red-600 text-sm hidden"></p>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button"
@@ -78,6 +93,21 @@
                             <input type="text" name="name" id="editName" data-error="error-edit-name" class="form-control" required>
                             <p id="error-edit-name" class="text-red-600 text-sm hidden"></p>
                         </div>
+                        <div class="mb-4">
+                            <label for="editDescription" class="block text-sm font-semibold text-gray-700">
+                                Mô tả
+                            </label>
+
+                            <textarea name="description"
+                                    id="editDescription"
+                                    data-error="error-edit-description"
+                                    rows="3"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                                    placeholder="Nhập mô tả loại nghỉ phép..."></textarea>
+
+                            <p id="error-edit-description"
+                            class="text-red-600 text-sm hidden"></p>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button"
@@ -102,6 +132,7 @@
             <tr class="bg-gray-200">
                 <th class="px-6 py-3 text-left">STT</th> <!-- Thêm dòng này -->
                 <th class="px-6 py-3 text-left">Tên phòng ban</th>
+                <th class="px-6 py-3 text-left">Mô tả</th>
                 <th class="px-6 py-3 text-center">Hành động</th>
             </tr>
             </thead>
@@ -130,7 +161,12 @@
                     'Accept': 'application/json'
                 }
             });
-
+            
+            if (res.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+            
             const data = await res.json();
 
             renderDepartments(data.data);
@@ -186,6 +222,7 @@
                 <tr>
                     <td class="px-6 py-4">${index + 1}</td>
                     <td class="px-6 py-4">${department.name}</td>
+                    <td class="px-6 py-4">${department.description}</td>
                     <td class="px-6 py-4 text-center">
                         <button class="btn-edit bg-blue-500 text-white px-4 py-2 rounded-lg"
                             data-user='${JSON.stringify(department)}'>
@@ -211,6 +248,7 @@
 
                 document.getElementById('editUserId').value = department.id;
                 document.getElementById('editName').value = department.name;
+                document.getElementById('editDescription').value = department.description;
 
                 new bootstrap.Modal(document.getElementById('editUserModal')).show();
             });
@@ -319,8 +357,11 @@
         // ADMIN
         if (user.role === "admin") {
             html += `
-                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
                 <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
+                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
+                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
+                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
+                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
             `;
         }
 
@@ -356,7 +397,8 @@
             button.innerText = 'Đang lưu...';
 
             const name = document.getElementById('name').value;
-            
+            const description = document.getElementById('description').value.trim();
+
             try {
                 const res = await fetch(`/api/departments`, {
                     method: 'POST', // ✅ đúng REST
@@ -366,7 +408,8 @@
                         'Authorization': `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        name: name
+                        name: name,
+                        description: description
                     })
                 });
 
@@ -408,21 +451,6 @@
 
         });
 
-        // Lắng nghe tất cả nút "Sửa"
-        document.querySelectorAll('.btn-edit').forEach(button => {
-            button.addEventListener('click', function () {
-                const department = JSON.parse(this.getAttribute('data-user'));
-
-                // Gán dữ liệu vào form
-                document.getElementById('editUserId').value = department.id;
-                document.getElementById('editName').value = department.name;
-
-                // Hiển thị modal
-                const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
-                modal.show();
-            });
-        });
-
         // Gửi request cập nhật khi submit
         document.getElementById('submitEditBtn').addEventListener('click', async function () {
             const form = document.getElementById('editUserForm');
@@ -437,6 +465,7 @@
 
             // 🔥 Lấy data từ form
             const name = document.getElementById('editName').value;
+            const description = document.getElementById('editDescription').value.trim();
 
             try {
                 const res = await fetch(`/api/departments/${departmentId}`, {
@@ -447,7 +476,8 @@
                         'Authorization': `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        name: name
+                        name: name,
+                        description: description || null,
                     })
                 });
 

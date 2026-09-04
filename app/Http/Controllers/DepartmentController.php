@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\NotifyUserMail;
 use App\Models\Department;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -30,10 +29,12 @@ class DepartmentController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
+            'description' => ['nullable', 'string'],
         ]);
 
         Department::create([
             'name' => $data['name'],
+            'description' => $data['description'] ?? null,
         ]);
 
         return response()->json([], 201);
@@ -43,10 +44,12 @@ class DepartmentController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'description' => ['nullable', 'string'],
         ]);
 
         $department = Department::findOrFail($id);
         $department->name = $request->name;
+        $department->description = $request->description;
 
         $department->save();
 

@@ -18,13 +18,13 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();
-            $table->string('phone', 20)->nullable()->after('email');
-            $table->string('role')->nullable()->after('phone');
-            $table->unsignedBigInteger('department_id')->nullable()->after('role'); 
-            $table->string('position', 100)->nullable()->after('department_id');
+            $table->string('phone', 20)->nullable();
+            $table->string('role')->nullable();
+            $table->unsignedBigInteger('department_id')->nullable(); 
+            $table->string('position', 100)->nullable();
             $table->date('hire_date')->nullable();
-            $table->foreign('department_id')->references('id')->on('departments');
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

@@ -265,6 +265,11 @@
                 }
             });
 
+            if (res.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+
             const data = await res.json();
             renderPagination(data);
             const users = data.data || data;
@@ -464,6 +469,9 @@
             html += `
                 <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
                 <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
+                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
+                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
+                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
             `;
         }
 

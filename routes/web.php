@@ -1,6 +1,16 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+
 Route::middleware(['web'])->group(function () {
+    Route::get('/', function () {
+        return view('index');
+    });
+
+    Route::get('/login', function () {
+        return view('auth.login');
+    });
+    
     Route::get('/leave', function () {
         return view('leave.index');
     });
@@ -15,6 +25,18 @@ Route::middleware(['web'])->group(function () {
     
     Route::get('/department', function () {
         return view('department.index');
+    });
+
+     Route::get('/leave-type', function () {
+        return view('leave-type.index');
+    });
+
+    Route::get('/position', function () {
+        return view('position.index');
+    });
+
+    Route::get('/workflow', function () {
+        return view('workflow.index');
     });
 
 });
