@@ -30,7 +30,7 @@ class LeaveController extends Controller
         $status = $request->input('status');
 
         // Query đơn nghỉ phép theo user hiện tại + lọc theo keyword & status nếu có
-        $leaveRequests = LeaveRequest::with('approver')
+        $leaveRequests = LeaveRequest::with('approver', 'leaveType')
             ->where('user_id', $user->id)
             ->when($keyword, function ($query, $keyword) {
                 return $query->where(function ($q) use ($keyword) {
@@ -48,8 +48,6 @@ class LeaveController extends Controller
             })
             ->paginate(10); // Hiển thị 10 bản ghi mỗi trang
 
-        $managers = User::where('role', 'manager')->where('department_id', $user->department_id)->get();
-
         return response()->json($leaveRequests);
     }
 
@@ -62,7 +60,7 @@ class LeaveController extends Controller
             'start_period'  => 'required|in:AM,PM',
             'end_date'      => 'required|date|after_or_equal:start_date',
             'end_period'    => 'required|in:AM,PM',
-            'type'          => 'required|string|max:50',
+            'leave_type_id' => 'required|exists:leave_types,id',
             'reason'        => 'required|string|max:1000',
             'approved_by'   => 'required|exists:users,id',
         ]);
@@ -76,7 +74,7 @@ class LeaveController extends Controller
             'end_date'      => $request->end_date,
             'start_period'  => $request->start_period,
             'end_period'    => $request->end_period,
-            'type'          => $request->type, // nếu type là id từ bảng types, đổi tên cho rõ ràng
+            'leave_type_id' => $request->leave_type_id, // nếu type là id từ bảng types, đổi tên cho rõ ràng
             'reason'        => $reason,
             'status'        => 'pending', // Mặc định trạng thái chờ duyệt
             'submitted_at'  => now(),
@@ -109,23 +107,23 @@ class LeaveController extends Controller
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
         
-        $dataSend = [
-            'approverName' => $userApproval->name,
-            'employeeName' => $user->name,
-            'employeePosition' => $user->position,
-            'leaveType' => LeaveType::STATUS[$leave->type],
-            'startDate' => sprintf('%s (%s)', $leave->start_date, $textStart),
-            'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
-            'totalDays' => $totalLeaveDays,
-            'reason' => $reason,
-            'approveUrl' => 'http://localhost:8000/leave/approval',
-        ];
+        // $dataSend = [
+        //     'approverName' => $userApproval->name,
+        //     'employeeName' => $user->name,
+        //     'employeePosition' => $user->position,
+        //     'leaveType' => LeaveType::STATUS[$leave->type],
+        //     'startDate' => sprintf('%s (%s)', $leave->start_date, $textStart),
+        //     'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
+        //     'totalDays' => $totalLeaveDays,
+        //     'reason' => $reason,
+        //     'approveUrl' => 'http://localhost:8000/leave/approval',
+        // ];
 
-        try {
-            Mail::to($userApproval->email)->send(new NotifyUserMail($dataSend));
-        } catch (Throwable $e) {
-            report($e);
-        }
+        // try {
+        //     Mail::to($userApproval->email)->send(new NotifyUserMail($dataSend));
+        // } catch (Throwable $e) {
+        //     report($e);
+        // }
 
         return response()->json([
             'message' => 'Created successfully'

@@ -33,4 +33,9 @@ class LeaveRequest extends Model
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
+
+    public function leaveType()
+    {
+        return $this->belongsTo(LeaveType::class, 'leave_type_id');
+    }
 }
