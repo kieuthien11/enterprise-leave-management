@@ -1,13 +1,23 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LeaveTypeController;
+use App\Http\Controllers\PositionController;
+use App\Http\Controllers\WorkflowController;
 
 Route::post('login', [AuthController::class, 'login']);
 
 Route::middleware(['check.session'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'dashboard']);
+
+    Route::get('/me', [AuthController::class, 'me']);
     
+    Route::post('/logout', [AuthController::class, 'logout']);
+
     Route::get('/users', [UserController::class, 'index']);
     Route::post('/users', [UserController::class, 'store']);
     Route::put('/users/{id}', [UserController::class, 'update']);
@@ -21,6 +31,24 @@ Route::middleware(['check.session'])->group(function () {
     Route::post('/departments', [DepartmentController::class, 'store']);
     Route::put('/departments/{id}', [DepartmentController::class, 'update']);
     Route::delete('/departments/{id}', [DepartmentController::class, 'destroy']);
+
+    Route::get('/leave-types', [LeaveTypeController::class, 'index']);
+    Route::post('/leave-types', [LeaveTypeController::class, 'store']);
+    Route::put('/leave-types/{id}', [LeaveTypeController::class, 'update']);
+    Route::delete('/leave-types/{id}', [LeaveTypeController::class, 'destroy']);
+
+    Route::get('/leaves/approval', [LeaveController::class, 'approval']);
+    Route::put('/leaves/{id}/status', [LeaveController::class, 'updateStatus']);
+
+    Route::get('/positions', [PositionController::class, 'index']);
+    Route::post('/positions', [PositionController::class, 'store']);
+    Route::put('/positions/{id}', [PositionController::class, 'update']);
+    Route::delete('/positions/{id}', [PositionController::class, 'destroy']);
+
+    Route::get('/workflows', [WorkflowController::class, 'index']);
+    Route::post('/workflows', [WorkflowController::class, 'store']);
+    Route::put('/workflows/{id}', [WorkflowController::class, 'update']);
+    Route::delete('/workflows/{id}', [WorkflowController::class, 'destroy']);
 });
 
 
