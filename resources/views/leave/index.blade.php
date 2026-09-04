@@ -88,9 +88,7 @@
                             <label for="type" class="block font-semibold text-sm text-gray-700">Loại nghỉ <span class="text-red-500">*</span></label>
                             <select name="type" id="type" data-error="error-type"
                                     class="w-full mt-1 px-4 py-2 border rounded-lg" required>
-                                <option value="annual">Nghỉ phép hàng năm</option>
-                                <option value="unpaid">Nghỉ phép không lương</option>
-                                <option value="personal">Nghỉ thai sản</option>
+                                <option value="">-- Chọn loại nghỉ phép --</option>
                             </select>
                             <p id="error-type" class="text-red-600 text-sm hidden"></p>
                         </div>
@@ -223,6 +221,11 @@
                         "Authorization": "Bearer " + token
                     }
                 });
+                
+                if (res.status === 401) {
+                    window.location.href = "/login";
+                    return;
+                }
 
                 const data = await res.json();
                 const leaves = data.data || data;
@@ -238,7 +241,7 @@
                             <td class="px-6 py-4">${leave.start_period === 'AM' ? 'Sáng' : 'Chiều'}</td>
                             <td class="px-6 py-4">${leave.end_date}</td>
                             <td class="px-6 py-4">${leave.end_period === 'AM' ? 'Sáng' : 'Chiều'}</td>
-                            <td class="px-6 py-4">${convertType(leave.type)}</td>
+                            <td class="px-6 py-4">${leave.leave_type.name}</td>
                             <td class="px-6 py-4">${leave.approver?.name ?? 'Chưa có'}</td>
                             <td class="px-6 py-4 text-center">${renderStatus(leave.status)}</td>
                             <td class="px-6 py-4 text-center">
@@ -302,7 +305,7 @@
             document.getElementById('modalStartPeriod').value = leave.start_period === 'AM' ? 'Sáng' : 'Chiều';
             document.getElementById('modalEndDate').value = leave.end_date;
             document.getElementById('modalEndPeriod').value = leave.end_period === 'AM' ? 'Sáng' : 'Chiều';
-            document.getElementById('modalType').value = convertType(leave.type);
+            document.getElementById('modalType').value = leave.leave_type.name;
             document.getElementById('modalApprover').value = leave.approver?.name ?? '';
             document.getElementById('modalStatus').value = convertStatus(leave.status);
             document.getElementById('modalReason').value = leave.reason;
@@ -322,6 +325,28 @@
 
             const select = document.getElementById("approved_by");
             select.innerHTML = '<option value="">-- Chọn người phê duyệt --</option>';
+
+            managers.forEach(m => {
+                select.innerHTML += `
+                    <option value="${m.id}">
+                        ${m.name}
+                    </option>
+                `;
+            });
+        }
+
+        async function loadLeaveTypes() {
+            const res = await fetch("/api/leave-types?is_active=true", {
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+
+            const data = await res.json();
+            const managers = data.data || data;
+
+            const select = document.getElementById("type");
+            select.innerHTML = '<option value="">-- Chọn loại nghỉ phép --</option>';
 
             managers.forEach(m => {
                 select.innerHTML += `
@@ -502,6 +527,9 @@
                 html += `
                     <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
                     <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
+                    <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
+                    <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
+                    <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
                 `;
             }
 
@@ -527,6 +555,8 @@
 
             loadLeaveRequests();
             loadManagers();
+            loadLeaveTypes();
+
             document.getElementById('createLeaveRequestButton').addEventListener('click', async function () {
                 const form = document.getElementById('createLeaveRequestForm');
                 if (!validateForm(form)) {
@@ -542,7 +572,7 @@
                 const end_date = document.getElementById('end_date').value;
                 const end_period = document.getElementById('end_period').value;
                 const approved_by = document.getElementById('approved_by').value;
-                const type = document.getElementById('type').value;
+                const leave_type_id = document.getElementById('type').value;
                 const reason = document.getElementById('reason').value;
 
                 try {
@@ -559,7 +589,7 @@
                             end_date: end_date,
                             end_period: end_period,
                             approved_by: approved_by,
-                            type: type,
+                            leave_type_id: leave_type_id,
                             reason: reason
                         })
                     });
