@@ -58,6 +58,33 @@
 
                             <p id="error-description" class="text-red-600 text-sm hidden"></p>
                         </div>
+
+                        <div class="mb-4">
+                            <label for="role" class="block text-sm font-semibold text-gray-700">Phòng ban</label>
+                            <select name="department_id" id="department_id" data-error="error-department_id"
+                                    class="w-full mt-1 px-4 py-2 border rounded-lg">
+                                <option value="">-- Chọn phòng ban --</option>
+                            </select>
+                            <p id="error-department_id" class="text-red-600 text-sm hidden"></p>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="flex items-center">
+                                <input type="checkbox"
+                                    name="is_active"
+                                    id="isDefault"
+                                    value="1"
+                                    class="w-4 h-4">
+
+                                <label for="editIsActive"
+                                    class="ml-2 text-gray-700">
+                                    Mặc định
+                                </label>
+                            </div>
+
+                            <p id="error-edit-is-active"
+                            class="text-red-600 text-sm hidden"></p>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button"
@@ -108,7 +135,38 @@
                             <p id="error-edit-description"
                             class="text-red-600 text-sm hidden"></p>
                         </div>
+
+                        <div class="mb-4">
+                            <label for="role" class="block text-sm font-semibold text-gray-700">Phòng ban</label>
+                                <select name="department_id" id="editDepartment" data-error="error-editDepartment"
+                                class="w-full mt-1 px-4 py-2 border rounded-lg">
+                            <option value="">-- Chọn phòng ban --</option>
+                            <p id="error-editDepartment" class="text-red-600 text-sm hidden"></p>
+                        </select>
+                        </div>
+
+                    
+                    <div class="mb-4">
+                            <div class="flex items-center">
+                                <input type="checkbox"
+                                    name="is_active"
+                                    id="editIsDefault"
+                                    value="1"
+                                    class="w-4 h-4">
+
+                                <label for="editIsActive"
+                                    class="ml-2 text-gray-700">
+                                    Mặc định
+                                </label>
+                            </div>
+
+                            <p id="error-editIsDefault"
+                            class="text-red-600 text-sm hidden"></p>
+                        </div>
                     </div>
+                    
+                    
+
                     <div class="modal-footer">
                         <button type="button"
                                 class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-6 py-3 rounded-lg shadow"
@@ -133,6 +191,8 @@
                 <th class="px-6 py-3 text-left">STT</th> <!-- Thêm dòng này -->
                 <th class="px-6 py-3 text-left">Tên quy trình </th>
                 <th class="px-6 py-3 text-left">Mô tả</th>
+                <th class="px-6 py-3 text-left">Phòng ban</th>
+                <th class="px-6 py-3 text-left">Mặc định</th>
                 <th class="px-6 py-3 text-center">Hành động</th>
             </tr>
             </thead>
@@ -153,7 +213,48 @@
     let currentKeyword = '';
     let debounceTimeout;
 
-    async function fetchDepartments(page = 1, keyword = '') {
+    async function loadDepartments(selectedId = null) {
+
+        try {
+            const res = await fetch("/api/departments", {
+                headers: {
+                    "Authorization": "Bearer " + token
+                }
+            });
+
+            const data = await res.json();
+            const departments = data.data || data;
+
+            const selectAdd = document.getElementById('department_id');
+            
+            const selectEdit = document.getElementById("editDepartment");
+
+            // reset
+            selectAdd.innerHTML = `<option value="">-- Chọn phòng ban --</option>`;
+            selectEdit.innerHTML = `<option value="">-- Chọn phòng ban --</option>`;
+
+            departments.forEach(dep => {
+                const optionAdd = document.createElement("option");
+                optionAdd.value = dep.id;
+                optionAdd.textContent = dep.name;
+                
+                const optionEdit = document.createElement("option");
+                optionEdit.value = dep.id;
+                optionEdit.textContent = dep.name;
+                
+                if (selectedId && selectedId == dep.id) {
+                    optionEdit.selected = true;
+                }
+                selectAdd.appendChild(optionAdd);
+                selectEdit.appendChild(optionEdit);
+            });
+            
+        } catch (err) {
+            console.error("Load departments error:", err);
+        }
+    }
+
+    async function fetchWorkflows(page = 1, keyword = '') {
         try {
             const res = await fetch(`/api/workflows?keyword=${keyword}&page=${page}`, {
                 headers: {
@@ -169,7 +270,7 @@
             
             const data = await res.json();
 
-            renderDepartments(data.data);
+            renderWorkflows(data.data);
             
             renderPagination(data);
         } catch (err) {
@@ -184,7 +285,7 @@
         // Prev
         if (meta.current_page > 1) {
             container.innerHTML += `
-                <button onclick="fetchDepartments(${meta.current_page - 1}, currentKeyword)"
+                <button onclick="fetchWorkflows(${meta.current_page - 1}, currentKeyword)"
                     class="px-3 py-1 bg-gray-300 rounded">
                     Prev
                 </button>
@@ -194,7 +295,7 @@
         // Pages
         for (let i = 1; i <= meta.last_page; i++) {
             container.innerHTML += `
-                <button onclick="fetchDepartments(${i}, currentKeyword)"
+                <button onclick="fetchWorkflows(${i}, currentKeyword)"
                     class="px-3 py-1 rounded ${i === meta.current_page ? 'bg-blue-500 text-white' : 'bg-gray-200'}">
                     ${i}
                 </button>
@@ -204,7 +305,7 @@
         // Next
         if (meta.current_page < meta.last_page) {
             container.innerHTML += `
-                <button onclick="fetchDepartments(${meta.current_page + 1}, currentKeyword)"
+                <button onclick="fetchWorkflows(${meta.current_page + 1}, currentKeyword)"
                     class="px-3 py-1 bg-gray-300 rounded">
                     Next
                 </button>
@@ -212,25 +313,44 @@
         }
     }
 
-    function renderDepartments(departments) {
+    function renderWorkflows(workflows) {
         const table = document.getElementById('departmentTable');
 
         table.innerHTML = '';
 
-        departments.forEach((department, index) => {
+        workflows.forEach((workflow, index) => {
             table.innerHTML += `
                 <tr>
                     <td class="px-6 py-4">${index + 1}</td>
-                    <td class="px-6 py-4">${department.name}</td>
-                    <td class="px-6 py-4">${department.description}</td>
+                    <td class="px-6 py-4">
+                        <a
+                            href="/workflow/${workflow.id}/detail"
+                            class="text-blue-600 font-medium hover:text-blue-800 hover:underline cursor-pointer"
+                        >
+                            ${workflow.name}
+                        </a>
+                    </td>
+                    <td class="px-6 py-4">${workflow.description}</td>
+                    <td class="px-6 py-4">${workflow.department?.name ?? '-'}</td>
+                    <td class="px-6 py-4">
+                        ${
+                            workflow.is_default
+                                ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                                    ✓ Mặc định
+                                </span>`
+                                : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                                    Không
+                                </span>`
+                        }
+                    </td>
                     <td class="px-6 py-4 text-center">
                         <button class="btn-edit bg-blue-500 text-white px-4 py-2 rounded-lg"
-                            data-user='${JSON.stringify(department)}'>
+                            data-user='${JSON.stringify(workflow)}'>
                             Sửa
                         </button>
                         <button class="btn-delete bg-red-600 text-white px-4 py-2 rounded-lg ml-2"
-                            data-id="${department.id}"
-                            data-name="${department.name}">
+                            data-id="${workflow.id}"
+                            data-name="${workflow.name}">
                             Xóa
                         </button>
                     </td>
@@ -244,12 +364,14 @@
     function attachEvents() {
         document.querySelectorAll('.btn-edit').forEach(button => {
             button.addEventListener('click', function () {
+                
                 const department = JSON.parse(this.dataset.user);
 
                 document.getElementById('editUserId').value = department.id;
                 document.getElementById('editName').value = department.name;
                 document.getElementById('editDescription').value = department.description;
-
+                document.getElementById('editIsDefault').checked = department.is_default;
+                loadDepartments(department.department_id);
                 new bootstrap.Modal(document.getElementById('editUserModal')).show();
             });
         });
@@ -282,7 +404,7 @@
                                     icon: "success"
                                 });
 
-                                fetchDepartments(1, currentKeyword);
+                                fetchWorkflows(1, currentKeyword);
                                 return;
                             }
 
@@ -332,59 +454,10 @@
         return isValid;
     }
 
-    async function logout() {
-        await fetch("/api/logout", {
-            method: "POST",
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
-
-        localStorage.clear();
-        window.location.href = "/login";
-    }
-
     document.addEventListener('DOMContentLoaded', async () => {
-        const user = JSON.parse(localStorage.getItem("user"));
-        if (!user) {
-            window.location.href = "/login";
-        }
-
-        const menu = document.getElementById("sidebar-menu");
-
-        let html = "";
-
-        // ADMIN
-        if (user.role === "admin") {
-            html += `
-                <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
-                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
-                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
-                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
-                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
-            `;
-        }
-
-        // MANAGER + STAFF
-        if (["manager", "staff"].includes(user.role)) {
-            html += `
-                <a href="/" class="hover:text-blue-600">📊 Dashboard</a>
-                <a href="/leave" class="hover:text-blue-600">📝 Nghỉ phép</a>
-            `;
-        }
-
-        // MANAGER ONLY
-        if (user.role === "manager") {
-            html += `
-                <a href="/leave/approval" class="hover:text-blue-600">✅ Phê duyệt nghỉ phép</a>
-            `;
-        }
-        document.getElementById("username").innerText =
-            "Chào mừng, " + user.name + " 👋";
-        menu.innerHTML = html;
-
-        fetchDepartments();
-
+        fetchWorkflows();
+        loadDepartments();
+        
         // Submit Ajax
         document.getElementById('createButton').addEventListener('click', async function () {
             const form = document.getElementById('createUserForm');
@@ -398,7 +471,8 @@
 
             const name = document.getElementById('name').value;
             const description = document.getElementById('description').value.trim();
-
+            const department_id = document.getElementById('department_id').value;
+            const is_default = document.getElementById('isDefault').checked;
             try {
                 const res = await fetch(`/api/workflows`, {
                     method: 'POST', // ✅ đúng REST
@@ -409,7 +483,9 @@
                     },
                     body: JSON.stringify({
                         name: name,
-                        description: description
+                        description: description,
+                        department_id: department_id,
+                        is_default: is_default
                     })
                 });
 
@@ -421,7 +497,7 @@
                         icon: "success"
                     });
 
-                    fetchDepartments(1, currentKeyword);
+                    fetchWorkflows(1, currentKeyword);
                     
                     const modalEl = document.getElementById('createUserModal');
                     const modal = bootstrap.Modal.getInstance(modalEl);
@@ -466,7 +542,8 @@
             // 🔥 Lấy data từ form
             const name = document.getElementById('editName').value;
             const description = document.getElementById('editDescription').value.trim();
-
+            const department_id = document.getElementById('editDepartment').value;
+            const is_default = document.getElementById('editIsDefault').checked;
             try {
                 const res = await fetch(`/api/workflows/${departmentId}`, {
                     method: 'PUT', // ✅ đúng REST
@@ -478,6 +555,8 @@
                     body: JSON.stringify({
                         name: name,
                         description: description || null,
+                        department_id: department_id,
+                        is_default: is_default
                     })
                 });
 
@@ -489,7 +568,7 @@
                         icon: "success"
                     });
 
-                    fetchDepartments(1, currentKeyword);
+                    fetchWorkflows(1, currentKeyword);
                     
                     const modalEl = document.getElementById('editUserModal');
                     const modal = bootstrap.Modal.getInstance(modalEl);
@@ -530,7 +609,7 @@
                     currentKeyword = this.value;
 
                     // luôn quay về page 1 khi search
-                    fetchDepartments(1, currentKeyword);
+                    fetchWorkflows(1, currentKeyword);
 
                 }, 300);
             });

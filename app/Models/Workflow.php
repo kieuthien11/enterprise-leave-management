@@ -18,4 +18,9 @@ class Workflow extends Model
         'is_default',
         'department_id'
     ];
+
+    public function department()
+     {
+         return $this->belongsTo(Department::class, 'department_id');
+     }
 }

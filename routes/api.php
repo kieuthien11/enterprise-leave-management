@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LeaveTypeController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\WorkflowController;
+use App\Http\Controllers\WorkflowDetailController;
 
 Route::post('login', [AuthController::class, 'login']);
 
@@ -22,6 +23,7 @@ Route::middleware(['check.session'])->group(function () {
     Route::post('/users', [UserController::class, 'store']);
     Route::put('/users/{id}', [UserController::class, 'update']);
     Route::delete('/users/{id}', [UserController::class, 'destroy']);
+    Route::get('/follow-users', [UserController::class, 'getFollowUsers']);
 
     Route::get('/leaves', [LeaveController::class, 'index']);
     Route::post('/leaves', [LeaveController::class, 'store']);
@@ -37,7 +39,7 @@ Route::middleware(['check.session'])->group(function () {
     Route::put('/leave-types/{id}', [LeaveTypeController::class, 'update']);
     Route::delete('/leave-types/{id}', [LeaveTypeController::class, 'destroy']);
 
-    Route::get('/leaves/approval', [LeaveController::class, 'approval']);
+    Route::get('/leaves/approval', [LeaveController::class, 'getApprovalList']);
     Route::put('/leaves/{id}/status', [LeaveController::class, 'updateStatus']);
 
     Route::get('/positions', [PositionController::class, 'index']);
@@ -49,6 +51,11 @@ Route::middleware(['check.session'])->group(function () {
     Route::post('/workflows', [WorkflowController::class, 'store']);
     Route::put('/workflows/{id}', [WorkflowController::class, 'update']);
     Route::delete('/workflows/{id}', [WorkflowController::class, 'destroy']);
+
+    Route::get('/workflows/{workflowId}/details', [WorkflowDetailController::class, 'index']);
+    Route::post('/workflows/{workflowId}/details', [WorkflowDetailController::class, 'store']);
+    Route::put('/workflows/{workflowId}/details/{id}', [WorkflowDetailController::class, 'update']);
+    Route::delete('/workflows/{workflowId}/details/{id}', [WorkflowDetailController::class, 'destroy']);
 });
 
 

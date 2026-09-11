@@ -8,7 +8,7 @@
         <button type="button"
                 class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg shadow inline-block"
                 data-bs-toggle="modal" data-bs-target="#createUserModal">
-            + Tạo phòng ban mới
+            + Tạo mới
         </button>
     </div>
 
@@ -31,7 +31,7 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="createUserModalLabel">Tạo phòng ban mới</h5>
+                    <h5 class="modal-title" id="createUserModalLabel">Tạo mới</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="createUserForm">
@@ -67,7 +67,7 @@
                         </button>
                         <button type="button" id="createButton"
                                 class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg shadow">
-                            Tạo phòng ban
+                            Tạo
                         </button>
                     </div>
                 </form>
@@ -80,7 +80,7 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Chỉnh sửa phòng ban</h5>
+                    <h5 class="modal-title">Chỉnh sửa</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="editUserForm">
@@ -222,7 +222,7 @@
                 <tr>
                     <td class="px-6 py-4">${index + 1}</td>
                     <td class="px-6 py-4">${department.name}</td>
-                    <td class="px-6 py-4">${department.description}</td>
+                    <td class="px-6 py-4">${department.description ?? '-'}</td>
                     <td class="px-6 py-4 text-center">
                         <button class="btn-edit bg-blue-500 text-white px-4 py-2 rounded-lg"
                             data-user='${JSON.stringify(department)}'>
@@ -332,56 +332,7 @@
         return isValid;
     }
 
-    async function logout() {
-        await fetch("/api/logout", {
-            method: "POST",
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
-
-        localStorage.clear();
-        window.location.href = "/login";
-    }
-
     document.addEventListener('DOMContentLoaded', async () => {
-        const user = JSON.parse(localStorage.getItem("user"));
-        if (!user) {
-            window.location.href = "/login";
-        }
-
-        const menu = document.getElementById("sidebar-menu");
-
-        let html = "";
-
-        // ADMIN
-        if (user.role === "admin") {
-            html += `
-                <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
-                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
-                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
-                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
-                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
-            `;
-        }
-
-        // MANAGER + STAFF
-        if (["manager", "staff"].includes(user.role)) {
-            html += `
-                <a href="/" class="hover:text-blue-600">📊 Dashboard</a>
-                <a href="/leave" class="hover:text-blue-600">📝 Nghỉ phép</a>
-            `;
-        }
-
-        // MANAGER ONLY
-        if (user.role === "manager") {
-            html += `
-                <a href="/leave/approval" class="hover:text-blue-600">✅ Phê duyệt nghỉ phép</a>
-            `;
-        }
-        document.getElementById("username").innerText =
-            "Chào mừng, " + user.name + " 👋";
-        menu.innerHTML = html;
 
         fetchDepartments();
 

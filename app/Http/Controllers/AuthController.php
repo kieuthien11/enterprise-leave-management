@@ -19,7 +19,7 @@ class AuthController extends Controller
             'password' => 'required|min:6',
         ]);
     
-        $user = User::where('email', $data['email'])->first();
+        $user = User::query()->with('position', 'department')->where('email', $data['email'])->first();
         if (!$user || !Hash::check($data['password'], $user->password)) {
 
             return response()->json([

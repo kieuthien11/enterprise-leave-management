@@ -23,6 +23,10 @@ Route::middleware(['web'])->group(function () {
         return view('user.index');
     });
     
+    Route::get('/follow-user', function () {
+        return view('follow-user.index');
+    });
+
     Route::get('/department', function () {
         return view('department.index');
     });
@@ -37,6 +41,10 @@ Route::middleware(['web'])->group(function () {
 
     Route::get('/workflow', function () {
         return view('workflow.index');
+    });
+
+    Route::get('/workflow/{id}/detail', function () {
+        return view('workflow-detail.index');
     });
 
 });

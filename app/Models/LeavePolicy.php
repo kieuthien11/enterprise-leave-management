@@ -9,6 +9,8 @@ class LeavePolicy extends Model
 {
     use HasFactory;
 
+    protected $table = 'levae_policies';
+
     protected $fillable = [
         'leave_type_id', 
         'max_days_per_year', 
