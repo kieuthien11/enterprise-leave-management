@@ -15,7 +15,7 @@ class WorkflowController extends Controller
 
     public function index(Request $request)
     {
-        $query = Workflow::query();
+        $query = Workflow::query()->with('department');
 
         if ($request->keyword) {
             $query->where('name', 'like', '%' . $request->keyword . '%');
@@ -35,15 +35,32 @@ class WorkflowController extends Controller
             'department_id' => ['nullable', 'string'],
         ]);
 
-        $departmentId = data_get($data, 'department_id');
+        $departmentId = data_get($request, 'department_id');
         if ($departmentId) {
             $department = Department::findOrFail($departmentId);
+        }
+
+        $isDefault = data_get($data, 'is_default', false);
+        if ($isDefault == true) {
+            if ($departmentId) {
+                Workflow::query()
+                    ->where('department_id', $departmentId)
+                    ->update([
+                        'is_default' => false
+                    ]);
+            } else {
+                Workflow::query()
+                    ->whereNull('department_id')
+                    ->update([
+                        'is_default' => false
+                    ]);
+            }
         }
 
         Workflow::create([
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
-            'is_default' => data_get($data, 'is_default', false),
+            'is_default' => $isDefault,
             'department_id' => $departmentId
         ]);
 
@@ -52,22 +69,39 @@ class WorkflowController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'description' => ['nullable', 'string'],
             'is_default' => ['nullable', 'boolean'],
             'department_id' => ['nullable', 'string'],
         ]);
 
-        $departmentId = data_get(data, 'department_id');
-        if (departmentId) {
+        $departmentId = data_get($request, 'department_id');
+        if ($departmentId) {
             $department = Department::findOrFail($departmentId);
+        }
+
+        $isDefault = data_get($data, 'is_default', false);
+        if ($isDefault == true) {
+            if ($departmentId) {
+                Workflow::query()
+                    ->where('department_id', $departmentId)
+                    ->update([
+                        'is_default' => false
+                    ]);
+            } else {
+                Workflow::query()
+                    ->whereNull('department_id')
+                    ->update([
+                        'is_default' => false
+                    ]);
+            }
         }
 
         $workflow = Workflow::findOrFail($id);
         $workflow->name = $request->name;
         $workflow->description = $request->description;
-        $workflow->is_default = $request->is_default;
+        $workflow->is_default = $isDefault;
         $workflow->department_id = $request->department_id;
 
         $workflow->save();

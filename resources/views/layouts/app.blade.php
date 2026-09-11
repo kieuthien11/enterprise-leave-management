@@ -17,6 +17,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.3/dist/sweetalert2.all.min.js"></script>
 
+
 </head>
 <body class="bg-gray-100 min-h-screen">
 
@@ -32,7 +33,8 @@
 </main>
 
 </body>
-
+<script src="http://localhost:8000/js/menu-config.js"></script>
+<script src="http://localhost:8000/js/menu.js"></script>
 @yield('script')
 
 </html>

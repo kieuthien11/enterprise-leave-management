@@ -9,12 +9,19 @@ class ApprovalStep extends Model
 {
     use HasFactory;
 
+    protected $table = 'approval_steps';
+
     protected $fillable = [
         'leave_request_id', 
         'level', 
-        'approver_id', 
+        'approved_by', 
         'status',
         'action_at',
         'comment'
     ];
+
+    public function approval()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
 }

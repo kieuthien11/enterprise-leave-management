@@ -67,6 +67,7 @@ class LeaveTypeController extends Controller
         ]);
 
         $leaveType = LeaveType::findOrFail($id);
+        $leaveType->name = $request->name;
         $leaveType->description = $request->description;
         $leaveType->is_paid = $request->is_paid;
         $leaveType->max_days = $request->max_days;

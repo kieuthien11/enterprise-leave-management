@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('phone', 20)->nullable();
             $table->string('role')->nullable();
             $table->unsignedBigInteger('department_id')->nullable(); 
-            $table->string('position', 100)->nullable();
+            $table->unsignedBigInteger('position_id')->nullable();
             $table->date('hire_date')->nullable();
             $table->timestamps();
             $table->softDeletes();

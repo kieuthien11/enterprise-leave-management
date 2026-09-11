@@ -16,11 +16,6 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('user_id');
             $table->foreign('user_id')->references('id')->on('users');
-            $table->enum('type', [
-                LeaveType::ANNUAL,
-                LeaveType::UNPAID,
-                LeaveType::MATERNITY,
-            ])->default(LeaveType::ANNUAL);
             $table->year('year'); // Không cần default nữa
             $table->integer('remaining_days')->default(0);
             $table->timestamps();

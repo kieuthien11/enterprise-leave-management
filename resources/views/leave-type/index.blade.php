@@ -413,9 +413,7 @@
                         ${leaveType.name ?? ''}
                     </td>
 
-                    <td class="px-6 py-4">
-                        ${leaveType.description ?? ''}
-                    </td>
+                    <td class="px-6 py-4">${leaveType.description ?? '-'}</td>
 
                     <td class="px-6 py-4 text-center">
                         ${
@@ -581,57 +579,7 @@
         return isValid;
     }
 
-    async function logout() {
-        await fetch("/api/logout", {
-            method: "POST",
-            headers: {
-                Authorization: "Bearer " + token
-            }
-        });
-
-        localStorage.clear();
-        window.location.href = "/login";
-    }
-
     document.addEventListener('DOMContentLoaded', async () => {
-        const user = JSON.parse(localStorage.getItem("user"));
-        if (!user) {
-            window.location.href = "/login";
-        }
-
-        const menu = document.getElementById("sidebar-menu");
-
-        let html = "";
-
-        // ADMIN
-        if (user.role === "admin") {
-            html += `
-                <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
-                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
-                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
-                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
-                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
-            `;
-        }
-
-        // MANAGER + STAFF
-        if (["manager", "staff"].includes(user.role)) {
-            html += `
-                <a href="/" class="hover:text-blue-600">📊 Dashboard</a>
-                <a href="/leave" class="hover:text-blue-600">📝 Nghỉ phép</a>
-            `;
-        }
-
-        // MANAGER ONLY
-        if (user.role === "manager") {
-            html += `
-                <a href="/leave/approval" class="hover:text-blue-600">✅ Phê duyệt nghỉ phép</a>
-            `;
-        }
-        document.getElementById("username").innerText =
-            "Chào mừng, " + user.name + " 👋";
-        menu.innerHTML = html;
-
         fetchLeaveTypes();
 
         // Submit Ajax

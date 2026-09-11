@@ -25,7 +25,7 @@ class User extends Authenticatable implements JWTSubject
         'role', 
         'phone', 
         'department_id',
-        'position', 
+        'position_id', 
         'hire_date',
         'status'
     ];
@@ -68,6 +68,11 @@ class User extends Authenticatable implements JWTSubject
      public function department()
      {
          return $this->belongsTo(Department::class);
+     }
+
+     public function position()
+     {
+         return $this->belongsTo(Position::class, 'position_id');
      }
 
     /**

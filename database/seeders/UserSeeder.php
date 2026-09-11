@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\User;
 use App\Models\Department; 
+use App\Models\Position; 
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
@@ -20,6 +21,18 @@ class UserSeeder extends Seeder
             'name' => 'Sale',
         ]);
 
+        $positionNV = Position::create([
+            'name' => 'Nhân viên',
+        ]);
+
+        $positionTP = Position::create([
+            'name' => 'Trưởng phòng',
+        ]);
+
+        $positionGD = Position::create([
+            'name' => 'Giám đốc',
+        ]);
+
         // Tạo người dùng
         User::create([
             'name' => 'Admin',
@@ -30,22 +43,36 @@ class UserSeeder extends Seeder
         ]);
 
         User::create([
-            'name' => 'Nhân viên A',
+            'name' => 'Đặng Thị Kim Mai',
             'email' => 'staff@example.com',
             'phone' => '0123456789',
             'password' => Hash::make('staff123'),
             'role' => 'staff',
-            'department_id' => $departmentSale->id, 
-            'hire_date' => '2025-10-01'
+            'department_id' => $departmentIT->id, 
+            'position_id' => $positionNV->id,
+            'hire_date' => '2026-09-01'
         ]);
 
         User::create([
-            'name' => 'Quản lý B',
+            'name' => 'Bùi Ngọc Sơn',
             'email' => 'manager@example.com',
+            'phone' => '0123456788',
             'password' => Hash::make('manager123'),
             'role' => 'manager',
             'department_id' => $departmentIT->id,
-            'hire_date' => '2025-10-01'
+            'position_id' => $positionTP->id,
+            'hire_date' => '2026-09-01'
+        ]);
+
+        User::create([
+            'name' => 'Phạm Phương Dung',
+            'email' => 'director@example.com',
+            'phone' => '0123456777',
+            'password' => Hash::make('director123'),
+            'role' => 'manager',
+            'department_id' => $departmentIT->id,
+            'position_id' => $positionGD->id,
+            'hire_date' => '2026-09-01'
         ]);
     }
 }
