@@ -4,10 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\LeaveRequest;
 use App\Models\User;
+use App\Models\LeaveType;
 use App\Models\LeaveBalance;
+use App\Models\Position;
+use App\Models\Workflow;
+use App\Models\WorkflowDetail;
+use App\Models\ApprovalStep;
+use App\Jobs\SendLeaveNotificationMail;
+use App\Jobs\SendNotifyUserMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Enums\LeaveType;
 use Carbon\Carbon;
 use App\Mail\LeaveNotifyUserMail;
 use App\Mail\NotifyUserMail;
@@ -48,6 +54,15 @@ class LeaveController extends Controller
             })
             ->paginate(10); // Hiển thị 10 bản ghi mỗi trang
 
+        $leaveRequests->getCollection()->transform(function ($leaveRequest) {
+            $leaveRequest->approvals = ApprovalStep::query()->with('approval')
+                ->where('leave_request_id', $leaveRequest->id)
+                ->orderBy('level')
+                ->get()
+                ->toArray();
+
+            return $leaveRequest;
+        });
         return response()->json($leaveRequests);
     }
 
@@ -62,10 +77,37 @@ class LeaveController extends Controller
             'end_period'    => 'required|in:AM,PM',
             'leave_type_id' => 'required|exists:leave_types,id',
             'reason'        => 'required|string|max:1000',
-            'approved_by'   => 'required|exists:users,id',
         ]);
         
         $reason = $request->reason;
+
+        $workflow = Workflow::query()->where('department_id', $user->department_id)->where('is_default', true)->first();
+        if (!$workflow) {
+            $workflow = Workflow::query()->where('department_id', $user->department_id)->first();
+        }
+        if (!$workflow) {
+            $workflow = Workflow::query()->whereNull('department_id')->where('is_default', true)->first();
+        }
+        if (!$workflow) {
+            $workflow = Workflow::query()->whereNull('department_id')->orderBy('created_at')->first();
+        }
+        if (!$workflow) {
+            return response()->json(['message' => 'Chưa tạo quy trình để áp dụng nghỉ phép'], 400);
+        }
+
+        $workflowDetail = WorkflowDetail::query()->where('workflow_id', $workflow->id)->orderBy('order_by')->first();
+        if (!$workflowDetail) {
+            return response()->json(['message' => 'Chưa tạo quy trình chi tiết để áp dụng nghỉ phép'], 400);
+        }
+     
+        $userApproval = User::query()
+            ->where('department_id', $user->department_id)
+            ->where('position_id', $workflowDetail->position_id)
+        ->first();
+
+        if (!$userApproval) {
+            return response()->json(['message' => 'Không tìm thấy người phê duyệt'], 400);
+        }
 
         // Tạo đơn nghỉ phép
         $leave = LeaveRequest::create([
@@ -78,11 +120,15 @@ class LeaveController extends Controller
             'reason'        => $reason,
             'status'        => 'pending', // Mặc định trạng thái chờ duyệt
             'submitted_at'  => now(),
-            'approved_by'   => $request->approved_by,
         ]);
 
-        $userApproval = User::query()->where('id', $request->approved_by)->first();
-        
+        $approvalStep = ApprovalStep::create([
+            'leave_request_id'       => $leave->id,
+            'level'    =>       $workflowDetail->order_by,
+            'approved_by'      => $userApproval->id,
+            'status'        => 'pending', // Mặc định trạng thái chờ duyệt
+        ]);
+
          // Tính số ngày nghỉ
         $start = Carbon::parse($leave->start_date);
         $end = Carbon::parse($leave->end_date);
@@ -106,24 +152,26 @@ class LeaveController extends Controller
         } else {
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
-        
-        // $dataSend = [
-        //     'approverName' => $userApproval->name,
-        //     'employeeName' => $user->name,
-        //     'employeePosition' => $user->position,
-        //     'leaveType' => LeaveType::STATUS[$leave->type],
-        //     'startDate' => sprintf('%s (%s)', $leave->start_date, $textStart),
-        //     'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
-        //     'totalDays' => $totalLeaveDays,
-        //     'reason' => $reason,
-        //     'approveUrl' => 'http://localhost:8000/leave/approval',
-        // ];
+                
+        $position = Position::query()->where('id', $user->position_id)->first();
+        $leaveType = LeaveType::findOrFail($request->leave_type_id);
 
-        // try {
-        //     Mail::to($userApproval->email)->send(new NotifyUserMail($dataSend));
-        // } catch (Throwable $e) {
-        //     report($e);
-        // }
+        $dataSend = [
+            'approverName' => $userApproval->name,
+            'employeeName' => $user->name,
+            'employeePosition' => $position->name,
+            'leaveType' => $leaveType->name,
+            'startDate' => sprintf('%s (%s)', $leave->start_date, $textStart),
+            'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
+            'totalDays' => $totalLeaveDays,
+            'reason' => $reason,
+            'approveUrl' => 'http://localhost:8000/leave/approval',
+        ];
+
+        SendNotifyUserMail::dispatch(
+            $dataSend,
+            $userApproval->email
+        );
 
         return response()->json([
             'message' => 'Created successfully'
@@ -131,31 +179,67 @@ class LeaveController extends Controller
     }
 
     // Phê duyệt nghỉ phép
-    public function approval(Request $request)
+    public function getApprovalList(Request $request)
     {
         $user = Auth::user();
         // Lấy keyword và status từ query string
         $keyword = $request->input('keyword');
         $status = $request->input('status');
-                
-        // Query đơn nghỉ phép theo user hiện tại + lọc theo keyword & status nếu có
-        $leaveRequests = LeaveRequest::with('approver')
-            ->where('approved_by', $user->id)
-            ->when($keyword, function ($query, $keyword) {
-                return $query->where(function ($q) use ($keyword) {
-                    $q->where('type', 'like', "%{$keyword}%")
-                      ->orWhere('start_date', 'like', "%{$keyword}%")
-                      ->orWhere('end_date', 'like', "%{$keyword}%")
-                      ->orWhere('reason', 'like', "%{$keyword}%")
-                      ->orWhere('name', 'like', "%{$keyword}%");
-                });
-            })
-            ->when($status, function ($query, $status) {
-                return $query->where('status', $status);
-            })
-            ->paginate(10); // Hiển thị 10 bản ghi mỗi trang
+        $approvalStepIds = [];
+        $approvalStepPendingIds = [];
+        $approvalSteps = ApprovalStep::query()->where('approved_by', $user->id)->get();
+        foreach ($approvalSteps as $approvalStep) {
+            $approvalStepIds[] = $approvalStep->leave_request_id;
+            if ($approvalStep->status === 'pending') {
+                $approvalStepPendingIds[] = $approvalStep->leave_request_id;
+            }
+        }
 
-        
+        // Query đơn nghỉ phép theo user hiện tại + lọc theo keyword & status nếu có
+        $leaveRequests = LeaveRequest::query()
+        ->with('user', 'leaveType')
+        ->whereIn('id', $approvalStepIds)
+
+        ->when($keyword, function ($query, $keyword) {
+            return $query->where(function ($q) use ($keyword) {
+
+                // Search tên loại nghỉ phép
+                $q->whereHas('leaveType', function ($leaveTypeQuery) use ($keyword) {
+                    $leaveTypeQuery->where('name', 'like', "%{$keyword}%");
+                })
+
+                // Search tên user
+                ->orWhereHas('user', function ($userQuery) use ($keyword) {
+                    $userQuery->where('name', 'like', "%{$keyword}%");
+                })
+
+                // Search các field của leave_requests
+                ->orWhere('start_date', 'like', "%{$keyword}%")
+                ->orWhere('end_date', 'like', "%{$keyword}%")
+                ->orWhere('reason', 'like', "%{$keyword}%");
+            });
+        })
+
+        ->when($status, function ($query, $status) {
+            return $query->where('status', $status);
+        })
+
+        ->paginate(10);
+
+        $leaveRequests->getCollection()->transform(function ($leaveRequest) use ($approvalStepPendingIds) {
+            $leaveRequest->is_approval = in_array(
+                $leaveRequest->id,
+                $approvalStepPendingIds
+            );
+
+            $leaveRequest->approvals = ApprovalStep::query()->with('approval')
+                ->where('leave_request_id', $leaveRequest->id)
+                ->orderBy('level')
+                ->get()
+                ->toArray();
+
+            return $leaveRequest;
+        });
         return response()->json($leaveRequests);
     }
 
@@ -171,8 +255,9 @@ class LeaveController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $leave = LeaveRequest::findOrFail($id);
-
-        if ($leave->status !== 'pending') {
+        $leaveType = LeaveType::findOrFail($leave->leave_type_id);
+      
+        if ($leave->status !== 'pending' && $leave->status !== 'processing') {
             return response()->json(['message' => 'Không thể cập nhật trạng thái này'], 400);
         }
 
@@ -195,7 +280,17 @@ class LeaveController extends Controller
         $endHalf = $leave->end_period === 'AM' ? 0.5 : 1;
         $textEnd = $leave->end_period === 'PM' ? 'Chiều' : 'Sáng';
 
-        // Tổng ngày nghỉ
+        $user = Auth::user();
+        $approvalStep = ApprovalStep::query()
+            ->where('leave_request_id', $id)
+            ->where('approved_by', $user->id)
+            ->first();
+        
+        if ($approvalStep->status !== 'pending') {
+            return response()->json(['message' => 'Không thể phê duyệt, trạng thái không hợp lệ'], 400);
+        }
+
+        $userApproval = auth()->user();
         $totalLeaveDays = 0;
         if ($start->equalTo($end)) {
             // Cùng ngày
@@ -204,49 +299,102 @@ class LeaveController extends Controller
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
 
+        if ($status === 'approved') {
+            // Tính số ngày nghỉ
+            $leaveBalance = LeaveBalance::where('user_id', $leave->user_id)->where('year', now()->year)->first();
 
-        if ($status === 'approved' && $leave->type === LeaveType::ANNUAL) {
-             // Tính số ngày nghỉ
-            $leaveBalance = LeaveBalance::where('user_id', $leave->user_id)->first();
+            if ($leaveType->is_paid === true) {
+                // Tổng ngày nghỉ
 
-            if (!$leaveBalance || $leaveBalance->remaining_days < $totalLeaveDays) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Không đủ ngày phép'
+                if (!$leaveBalance || $leaveBalance->remaining_days < $totalLeaveDays) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Không đủ ngày phép'
+                    ]);
+                }
+            }
+            
+            $workflow = Workflow::query()->where('department_id', $user->department_id)->where('is_default', true)->first();
+            if (!$workflow) {
+                $workflow = Workflow::query()->where('department_id', $user->department_id)->first();
+            }
+            if (!$workflow) {
+                $workflow = Workflow::query()->whereNull('department_id')->where('is_default', true)->first();
+            }
+            if (!$workflow) {
+                $workflow = Workflow::query()->whereNull('department_id')->orderBy('created_at')->first();
+            }
+            if (!$workflow) {
+                return response()->json(['message' => 'Chưa tạo quy trình để áp dụng nghỉ phép'], 400);
+            }
+            
+            $workflowDetail = WorkflowDetail::query()
+                ->where('workflow_id', $workflow->id)
+                ->where('order_by', '>', $approvalStep->level)
+                ->first();
+            if ($workflowDetail) {
+                $userNextApproval = User::query()
+                    ->where('department_id', $user->department_id)
+                    ->where('position_id', $workflowDetail->position_id)
+                ->first();
+
+                if (!$userNextApproval) {
+                    return response()->json(['message' => 'Không tìm thấy người phê duyệt'], 400);
+                }
+
+                ApprovalStep::create([
+                    'leave_request_id'       => $leave->id,
+                    'level'    =>       $workflowDetail->order_by,
+                    'approved_by'      => $userNextApproval->id,
+                    'status'        => 'pending', // Mặc định trạng thái chờ duyệt
                 ]);
+                $leave->status = 'processing';
+                $leave->save();
+            } else {
+                // Trừ ngày phép
+                if ($leaveType->is_paid === true) {
+                    // Tổng ngày nghỉ
+                    $leaveBalance->remaining_days -= $totalLeaveDays;
+                    $leaveBalance->save();
+                }
+
+                $leave->status = $status;
+                $leave->save();
             }
 
-            // Trừ ngày phép
-            $leaveBalance->remaining_days -= $totalLeaveDays;
-            $leaveBalance->save();
+            $approvalStep->status = $status;
+            $approvalStep->action_at = now();
+            $approvalStep->save();
+            
+        } else {
+            $leave->status = $status;
+            $leave->save();
+
+            $approvalStep->status = $status;
+            $approvalStep->action_at = now();
+            $approvalStep->save();
         }
 
-        $userApproval = auth()->user();
-        $leave->status = $status;
-        $leave->approved_by = $userApproval->id;
-
-        $leave->save();
-        
         $userRequest = User::findOrFail($leave->user_id);
-
+        $position = Position::query()->where('id', $userRequest->position_id)->first();
+        $leaveType = LeaveType::findOrFail($leave->leave_type_id);
         $dataSend = [
             'approverName' => $userApproval->name,
             'employeeName' => $userRequest->name,
-            'employeePosition' => $userRequest->position,
-            'leaveType' => LeaveType::STATUS[$leave->type],
+            'employeePosition' => $position->name,
+            'leaveType' => $leaveType->name,
             'startDate' => sprintf('%s (%s)', $leave->start_date, $textStart),
             'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
             'totalDays' => $totalLeaveDays,
             'reason' => $leave->reason,
             'approveUrl' => 'http://localhost:8000/leave',
-            'status' => $status
+            'status' => $status,
         ];
 
-        try {
-            Mail::to($userRequest->email)->send(new LeaveNotifyUserMail($dataSend));
-        } catch (Throwable $e) {
-            report($e);
-        }
+        SendLeaveNotificationMail::dispatch(
+            $dataSend,
+            $userRequest->email
+        );
 
         return response()->json([
             'message' => 'Updated successfully'

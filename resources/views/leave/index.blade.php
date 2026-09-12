@@ -6,7 +6,7 @@
     {{-- Nút Tạo đơn nghỉ phép --}}
     <div class="mb-6 text-right">
         <button type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg shadow inline-block" data-bs-toggle="modal" data-bs-target="#createLeaveRequestModal">
-            + Tạo đơn nghỉ phép
+            + Tạo đơn
         </button>
     </div>
 
@@ -16,9 +16,11 @@
             <input type="text" id="searchInput" value="{{ request('keyword') }}" placeholder="Tìm kiếm đơn nghỉ phép..." class="px-4 py-2 border border-gray-300 rounded-lg w-2/3" />
             <select id="statusSelect" class="px-4 py-2 border border-gray-300 rounded-lg">
                 <option value="" {{ request('status') == '' ? 'selected' : '' }}>Tất cả trạng thái</option>
-                <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Được phê duyệt</option>
                 <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Chờ duyệt</option>
+                <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Được phê duyệt</option>
                 <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Bị từ chối</option>
+                <option value="processing" {{ request('status') == 'processing' ? 'selected' : '' }}>Đang xử lý</option>
+                
             </select>
         </div>
     </div>
@@ -28,7 +30,7 @@
         <div class="modal-dialog modal-lg" role="document"> <!-- rộng hơn -->
             <div class="modal-content rounded-xl shadow-lg">
                 <div class="modal-header bg-blue-600 text-white rounded-t-xl">
-                    <h5 class="modal-title" id="createLeaveRequestModalLabel">📋 Tạo đơn nghỉ phép</h5>
+                    <h5 class="modal-title" id="createLeaveRequestModalLabel">📋 Tạo đơn</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form method="POST" id="createLeaveRequestForm">
@@ -71,16 +73,6 @@
                                     <option value="PM">Chiều</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <!-- Người phê duyệt -->
-                        <div>
-                            <label for="approved_by" class="block font-semibold text-sm text-gray-700">Người phê duyệt <span class="text-red-500">*</span></label>
-                            <select name="approved_by" id="approved_by" data-error="error-approved_by"
-                                    class="w-full mt-1 px-4 py-2 border rounded-lg" required>
-                                <option value="">-- Chọn người phê duyệt --</option>
-                            </select>
-                            <p id="error-approved_by" class="text-red-600 text-sm hidden"></p>
                         </div>
 
                         <!-- Loại nghỉ -->
@@ -159,8 +151,16 @@
 
                     <!-- Người phê duyệt -->
                     <div>
-                        <label class="block font-semibold text-sm text-gray-700">Người phê duyệt</label>
-                        <input type="text" id="modalApprover" class="w-full mt-1 px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                        <label class="block font-semibold text-sm text-gray-700">
+                            Người phê duyệt
+                        </label>
+
+                        <div
+                            id="modalApprover"
+                            class="w-full mt-1 px-4 py-2 border rounded-lg bg-gray-100 min-h-[42px]"
+                        >
+                            -
+                        </div>
                     </div>
 
                     <!-- Trạng thái -->
@@ -242,7 +242,36 @@
                             <td class="px-6 py-4">${leave.end_date}</td>
                             <td class="px-6 py-4">${leave.end_period === 'AM' ? 'Sáng' : 'Chiều'}</td>
                             <td class="px-6 py-4">${leave.leave_type.name}</td>
-                            <td class="px-6 py-4">${leave.approver?.name ?? 'Chưa có'}</td>
+                            <td class="px-6 py-4">
+                                ${
+                                    leave.approvals?.length
+                                        ? leave.approvals.map(approval => `
+                                            <div class="flex items-center gap-2 mb-1">
+                                                <span class="font-medium">
+                                                    ${approval.approval?.name ?? '-'}
+                                                </span>
+
+                                                <span class="text-xs px-2 py-1 rounded-full
+                                                    ${
+                                                        approval.status === 'approved'
+                                                            ? 'bg-green-100 text-green-700'
+                                                            : approval.status === 'rejected'
+                                                                ? 'bg-red-100 text-red-700'
+                                                                : 'bg-yellow-100 text-yellow-700'
+                                                    }">
+                                                    ${
+                                                        approval.status === 'approved'
+                                                            ? 'Đã duyệt'
+                                                            : approval.status === 'rejected'
+                                                                ? 'Từ chối'
+                                                                : 'Đang chờ'
+                                                    }
+                                                </span>
+                                            </div>
+                                        `).join('')
+                                        : '-'
+                                }
+                            </td>
                             <td class="px-6 py-4 text-center">${renderStatus(leave.status)}</td>
                             <td class="px-6 py-4 text-center">
                                 <button class="bg-blue-500 text-white px-3 py-1 rounded"
@@ -266,37 +295,22 @@
             }
         }
 
+        function convertStatus(status) {
+                switch (status) {
+                    case 'approved': return 'Được phê duyệt';
+                    case 'pending': return 'Chờ duyệt';
+                    case 'rejected': return 'Bị từ chối';
+                    case 'processing': return 'Đang xử lý';
+                    default: return status;
+                }
+            }
+
         function renderStatus(status) {
             switch (status) {
-                case 'approved': return '<span class="bg-green-500 text-white px-2 py-1 rounded">Được duyệt</span>';
-                case 'pending': return '<span class="bg-yellow-500 text-white px-2 py-1 rounded">Chờ duyệt</span>';
+                case 'approved': return '<span class="bg-green-500 text-white px-2 py-1 rounded">Được phê duyệt</span>';
+                case 'pending': return '<span class="bg-yellow-500 text-white px-2 py-1 rounded">Chờ xử lý</span>';
+                case 'processing': return '<span class="bg-yellow-500 text-white px-2 py-1 rounded">Đang xử lý</span>';
                 default: return '<span class="bg-red-500 text-white px-2 py-1 rounded">Từ chối</span>';
-            }
-        }
-
-        function convertType(type) {
-            switch (type) {
-                case 'annual':
-                    return 'Nghỉ phép có lương';
-                case 'unpaid':
-                    return 'Nghỉ không lương';
-                case 'personal':
-                    return 'Nghỉ thai sản';
-                default:
-                    return type;
-            }
-        }
-
-        function convertStatus(status) {
-            switch (status) {
-                case 'approved':
-                    return 'Được duyệt';
-                case 'pending':
-                    return 'Chờ duyệt';
-                case 'rejected':
-                    return 'Từ chối';
-                default:
-                    return status;
             }
         }
 
@@ -306,33 +320,40 @@
             document.getElementById('modalEndDate').value = leave.end_date;
             document.getElementById('modalEndPeriod').value = leave.end_period === 'AM' ? 'Sáng' : 'Chiều';
             document.getElementById('modalType').value = leave.leave_type.name;
-            document.getElementById('modalApprover').value = leave.approver?.name ?? '';
             document.getElementById('modalStatus').value = convertStatus(leave.status);
             document.getElementById('modalReason').value = leave.reason;
+            
+            const approverElement = document.getElementById('modalApprover');
 
+            if (leave.approvals?.length) {
+                approverElement.innerHTML = leave.approvals.map(approval => `
+                    <div class="flex items-center justify-between py-1">
+                        <span class="font-medium text-gray-700">
+                            ${approval.approval?.name ?? '-'}
+                        </span>
+
+                        <span class="text-xs px-2 py-1 rounded-full
+                            ${
+                                approval.status === 'approved'
+                                    ? 'bg-green-100 text-green-700'
+                                    : approval.status === 'rejected'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-yellow-100 text-yellow-700'
+                            }">
+                            ${
+                                approval.status === 'approved'
+                                    ? 'Đã duyệt'
+                                    : approval.status === 'rejected'
+                                        ? 'Từ chối'
+                                        : 'Đang chờ'
+                            }
+                        </span>
+                    </div>
+                `).join('');
+            } else {
+                approverElement.innerHTML = '-';
+            }
             new bootstrap.Modal(document.getElementById('leaveDetailModal')).show();
-        }
-
-        async function loadManagers() {
-            const res = await fetch("/api/users?is_manager=true", {
-                headers: {
-                    "Authorization": "Bearer " + token
-                }
-            });
-
-            const data = await res.json();
-            const managers = data.data || data;
-
-            const select = document.getElementById("approved_by");
-            select.innerHTML = '<option value="">-- Chọn người phê duyệt --</option>';
-
-            managers.forEach(m => {
-                select.innerHTML += `
-                    <option value="${m.id}">
-                        ${m.name}
-                    </option>
-                `;
-            });
         }
 
         async function loadLeaveTypes() {
@@ -446,24 +467,6 @@
 
         }
 
-        function convertStatus(status) {
-                switch (status) {
-                    case 'approved': return 'Được phê duyệt';
-                    case 'pending': return 'Chờ duyệt';
-                    case 'rejected': return 'Bị từ chối';
-                    default: return status;
-                }
-        }
-
-        function convertType(type) {
-            switch (type) {
-                case 'annual': return 'Nghỉ phép hàng năm';
-                case 'unpaid': return 'Nghỉ phép không lương';
-                case 'personal': return 'Nghỉ thai sản';
-                default: return type;
-            }
-        }
-
         function renderPagination(meta) {
             const container = document.getElementById('pagination');
             container.innerHTML = '';
@@ -499,62 +502,8 @@
             }
         }
 
-        async function logout() {
-            await fetch("/api/logout", {
-                method: "POST",
-                headers: {
-                    Authorization: "Bearer " + token
-                }
-            });
-
-            localStorage.clear();
-            window.location.href = "/login";
-        }
-
         document.addEventListener('DOMContentLoaded', async function () {
-            const user = JSON.parse(localStorage.getItem("user"));
-
-            if (!user) {
-                window.location.href = "/login";
-            }
-
-            const menu = document.getElementById("sidebar-menu");
-
-            let html = "";
-
-            // ADMIN
-            if (user.role === "admin") {
-                html += `
-                    <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
-                    <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
-                    <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
-                    <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
-                    <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
-                `;
-            }
-
-            // MANAGER + STAFF
-            if (["manager", "staff"].includes(user.role)) {
-                html += `
-                    <a href="/" class="hover:text-blue-600">📊 Dashboard</a>
-                    <a href="/leave" class="hover:text-blue-600">📝 Nghỉ phép</a>
-                `;
-            }
-
-            // MANAGER ONLY
-            if (user.role === "manager") {
-                html += `
-                    <a href="/leave/approval" class="hover:text-blue-600">✅ Phê duyệt nghỉ phép</a>
-                `;
-            }
-            
-            document.getElementById("username").innerText =
-            "Chào mừng, " + user.name + " 👋";
-
-            menu.innerHTML = html;
-
             loadLeaveRequests();
-            loadManagers();
             loadLeaveTypes();
 
             document.getElementById('createLeaveRequestButton').addEventListener('click', async function () {
@@ -571,7 +520,6 @@
                 const start_period = document.getElementById('start_period').value;
                 const end_date = document.getElementById('end_date').value;
                 const end_period = document.getElementById('end_period').value;
-                const approved_by = document.getElementById('approved_by').value;
                 const leave_type_id = document.getElementById('type').value;
                 const reason = document.getElementById('reason').value;
 
@@ -588,7 +536,6 @@
                             start_period: start_period,
                             end_date: end_date,
                             end_period: end_period,
-                            approved_by: approved_by,
                             leave_type_id: leave_type_id,
                             reason: reason
                         })
@@ -638,7 +585,7 @@
                     document.getElementById('modalStartPeriod').value = button.getAttribute('data-start-period') === 'AM' ? 'Sáng' : 'Chiều';
                     document.getElementById('modalEndDate').value = button.getAttribute('data-end-date');
                     document.getElementById('modalEndPeriod').value = button.getAttribute('data-end-period') === 'AM' ? 'Sáng' : 'Chiều';
-                    document.getElementById('modalType').value = convertType(button.getAttribute('data-type'));
+                    document.getElementById('modalType').value = button.getAttribute('data-type');
                     document.getElementById('modalApprover').value = button.getAttribute('data-approver');
                     document.getElementById('modalStatus').value = convertStatus(button.getAttribute('data-status'));
                     document.getElementById('modalReason').value = button.getAttribute('data-reason');
