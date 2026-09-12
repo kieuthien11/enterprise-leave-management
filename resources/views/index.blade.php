@@ -11,6 +11,8 @@
             <li><strong>Họ Tên:</strong> <span id="fullname"></span></li>
             <li><strong>Email:</strong> <span id="email"></span></li>
             <li><strong>Vai trò:</strong> <span id="role"></span></li>
+            <li><strong>Phòng ban:</strong> <span id="department"></span></li>
+            <li><strong>Chức vụ:</strong> <span id="position"></span></li>
             <li><strong>Ngày tạo:</strong> <span id="created_at"></span></li>
         </ul>
     </div>
@@ -40,52 +42,33 @@
 </div>
 
 <script>
-    const token = localStorage.getItem("token");
-    async function logout() {
-            await fetch("/api/logout", {
-                method: "POST",
-                headers: {
-                    Authorization: "Bearer " + token
-                }
-            });
 
-            localStorage.clear();
-            window.location.href = "/login";
+    function renderRole(role) {
+        switch (role) {
+            case 'admin': return 'Quản trị viên';
+            case 'manager': return 'Quản lý';
+            default: return 'Nhân viên';
         }
+    }
 
     document.addEventListener("DOMContentLoaded", async () => {
         const user = JSON.parse(localStorage.getItem("user"));
-        if (!user) {
-            window.location.href = "/login";
-        }
-
-        const menu = document.getElementById("sidebar-menu");
-
-        let html = "";
-
-        // ADMIN
-        if (user.role === "admin") {
-            html += `
-                <a href="/department" class="hover:text-blue-600">🏢 Quản lý phòng ban</a>
-                <a href="/user" class="hover:text-blue-600">👤 Quản lý người dùng</a>
-                <a href="/leave-type" class="hover:text-blue-600">🗓️ Quản lý loại nghỉ phép</a>
-                <a href="/position" class="hover:text-blue-600">🗓️ Quản lý chức vụ</a>
-                <a href="/workflow" class="hover:text-blue-600">🗓️ Quản lý quy trình</a>
-            `;
-        }
-
-        // MANAGER + STAFF
+        
+        document.getElementById("fullname").innerText = user.name;
+        document.getElementById("email").innerText = user.email;
+        document.getElementById("role").innerText = renderRole(user.role);
+        document.getElementById("position").innerText = user.position?.name ?? "-";
+        document.getElementById("department").innerText = user.department?.name ?? "-";
+        document.getElementById("created_at").innerText =
+            new Date(user.created_at).toLocaleString();
+        
         if (["manager", "staff"].includes(user.role)) {
-            html += `
-                <a href="/" class="hover:text-blue-600">📊 Dashboard</a>
-                <a href="/leave" class="hover:text-blue-600">📝 Nghỉ phép</a>
-            `;
-
             // 👉 HIỆN SECTION
             document.getElementById("leave-section").classList.remove("hidden");
 
             // 👉 CALL API
             try {
+                const token = localStorage.getItem("token");
                 const res = await fetch("/api/dashboard", {
                     headers: {
                         Authorization: "Bearer " + token
@@ -109,26 +92,6 @@
                 console.error("Error load leave summary:", err);
             }
         }
-
-        // MANAGER ONLY
-        if (user.role === "manager") {
-            html += `
-                <a href="/leave/approval" class="hover:text-blue-600">✅ Phê duyệt nghỉ phép</a>
-            `;
-        }
-        document.getElementById("username").innerText =
-            "Chào mừng, " + user.name + " 👋";
-        menu.innerHTML = html;
-
-        document.getElementById("username").innerText =
-                "Chào mừng, " + user.name + " 👋";
-        document.getElementById("fullname").innerText = user.name;
-        document.getElementById("email").innerText = user.email;
-        document.getElementById("role").innerText = user.role ?? "User";
-        document.getElementById("created_at").innerText =
-            new Date(user.created_at).toLocaleString();
-        menu.innerHTML = html;
-        
     });
 </script>
 @endsection
