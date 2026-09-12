@@ -97,13 +97,11 @@
         <table class="min-w-full bg-white border border-gray-300 rounded-lg">
             <thead>
                 <tr class="bg-gray-200">
-                    <th class="px-6 py-3 text-left">STT</th> <!-- Thêm dòng này -->
-                    <th class="px-6 py-3 text-left">Tên nhân viên</th>
-                    <th class="px-6 py-3 text-left">Ngày bắt đầu</th>
-                    <th class="px-6 py-3 text-left">Buổi bắt đầu</th>
-                    <th class="px-6 py-3 text-left">Ngày kết thúc</th>
-                    <th class="px-6 py-3 text-left">Buổi kết thúc</th>
-                    <th class="px-6 py-3 text-left">Loại nghỉ</th>
+                    <th class="px-6 py-3 text-left">STT</th>
+                    <th class="px-6 py-3 text-left">Nhân viên</th>
+                    <th class="px-6 py-3 text-left">Thời gian nghỉ</th>
+                    <th class="px-6 py-3 text-left">Số ngày</th>
+                    <th class="px-6 py-3 text-left">Loại nghỉ phép</th>
                     <th class="px-6 py-3 text-left">Người phê duyệt</th>
                     <th class="px-6 py-3 text-center">Trạng thái</th>
                     <th class="px-6 py-3 text-center">Hành động</th>
@@ -123,12 +121,6 @@
         const token = localStorage.getItem("token");
         let currentKeyword = '';
         let currentStatus = '';
-
-        const statusLabels = {
-            approved: 'Được phê duyệt',
-            pending: 'Chờ duyệt',
-            rejected: 'Bị từ chối'
-        };
 
         const periodLabels = {
             AM: 'Sáng',
@@ -160,10 +152,27 @@
                     <tr>
                         <td class="px-6 py-4">${index + 1}</td>
                         <td class="px-6 py-4">${leave.user?.name ?? ''}</td>
-                        <td class="px-6 py-4">${leave.start_date}</td>
-                        <td class="px-6 py-4">${periodLabels[leave.start_period]}</td>
-                        <td class="px-6 py-4">${leave.end_date}</td>
-                        <td class="px-6 py-4">${periodLabels[leave.end_period]}</td>
+                        <td class="px-6 py-4">
+                                <div class="font-medium">
+                                    ${leave.start_date}
+                                    <span class="text-gray-500 text-sm">
+                                        (${leave.start_period === 'AM' ? 'Sáng' : 'Chiều'})
+                                    </span>
+                                </div>
+
+                                <div class="text-gray-400 text-center text-sm">↓</div>
+
+                                <div class="font-medium">
+                                    ${leave.end_date}
+                                    <span class="text-gray-500 text-sm">
+                                        (${leave.end_period === 'AM' ? 'Sáng' : 'Chiều'})
+                                    </span>
+                                </div>
+                            </td>
+
+                            <td class="px-6 py-4 font-semibold">
+                                ${leave.total_days} ngày
+                            </td>
                         <td class="px-6 py-4">${leave.leave_type.name}</td>
                         <td class="px-6 py-4">
                             ${

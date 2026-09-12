@@ -109,26 +109,6 @@ class LeaveController extends Controller
             return response()->json(['message' => 'Không tìm thấy người phê duyệt'], 400);
         }
 
-        // Tạo đơn nghỉ phép
-        $leave = LeaveRequest::create([
-            'user_id'       => $user->id,
-            'start_date'    => $request->start_date,
-            'end_date'      => $request->end_date,
-            'start_period'  => $request->start_period,
-            'end_period'    => $request->end_period,
-            'leave_type_id' => $request->leave_type_id, // nếu type là id từ bảng types, đổi tên cho rõ ràng
-            'reason'        => $reason,
-            'status'        => 'pending', // Mặc định trạng thái chờ duyệt
-            'submitted_at'  => now(),
-        ]);
-
-        $approvalStep = ApprovalStep::create([
-            'leave_request_id'       => $leave->id,
-            'level'    =>       $workflowDetail->order_by,
-            'approved_by'      => $userApproval->id,
-            'status'        => 'pending', // Mặc định trạng thái chờ duyệt
-        ]);
-
          // Tính số ngày nghỉ
         $start = Carbon::parse($leave->start_date);
         $end = Carbon::parse($leave->end_date);
@@ -152,6 +132,29 @@ class LeaveController extends Controller
         } else {
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
+
+        // Tạo đơn nghỉ phép
+        $leave = LeaveRequest::create([
+            'user_id'       => $user->id,
+            'start_date'    => $request->start_date,
+            'end_date'      => $request->end_date,
+            'start_period'  => $request->start_period,
+            'end_period'    => $request->end_period,
+            'leave_type_id' => $request->leave_type_id, // nếu type là id từ bảng types, đổi tên cho rõ ràng
+            'reason'        => $reason,
+            'status'        => 'pending', // Mặc định trạng thái chờ duyệt
+            'total_days'    => $totalLeaveDays,
+            'submitted_at'  => now(),
+        ]);
+
+        $approvalStep = ApprovalStep::create([
+            'leave_request_id'       => $leave->id,
+            'level'    =>       $workflowDetail->order_by,
+            'approved_by'      => $userApproval->id,
+            'status'        => 'pending', // Mặc định trạng thái chờ duyệt
+        ]);
+
+        
                 
         $position = Position::query()->where('id', $user->position_id)->first();
         $leaveType = LeaveType::findOrFail($request->leave_type_id);
@@ -298,14 +301,11 @@ class LeaveController extends Controller
         } else {
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
-
         if ($status === 'approved') {
             // Tính số ngày nghỉ
             $leaveBalance = LeaveBalance::where('user_id', $leave->user_id)->where('year', now()->year)->first();
-
-            if ($leaveType->is_paid === true) {
+            if ($leaveType->is_paid) {
                 // Tổng ngày nghỉ
-
                 if (!$leaveBalance || $leaveBalance->remaining_days < $totalLeaveDays) {
                     return response()->json([
                         'success' => false,
@@ -341,6 +341,16 @@ class LeaveController extends Controller
                 if (!$userNextApproval) {
                     return response()->json(['message' => 'Không tìm thấy người phê duyệt'], 400);
                 }
+            
+                $exist = ApprovalStep::query()
+                    ->where('leave_request_id', $leave->id)
+                    ->where('level', $workflowDetail->order_by)
+                    ->where('approved_by', $userNextApproval->id)
+                    ->where('status', 'pending')
+                    ->first();
+                if ($exist) {
+                    return response()->json(['message' => 'Phê duyệt cấp tiếp theo đã được tạo'], 400);
+                }
 
                 ApprovalStep::create([
                     'leave_request_id'       => $leave->id,
@@ -352,7 +362,7 @@ class LeaveController extends Controller
                 $leave->save();
             } else {
                 // Trừ ngày phép
-                if ($leaveType->is_paid === true) {
+                if ($leaveType->is_paid) {
                     // Tổng ngày nghỉ
                     $leaveBalance->remaining_days -= $totalLeaveDays;
                     $leaveBalance->save();

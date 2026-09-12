@@ -28,10 +28,10 @@ class DashboardController extends Controller
             ->first();
         $remainingLeave = $leaveBlance->remaining_days;
 
-        $usedLeave = LeaveRequest::where('user_id', $user->id)
-            ->where('status', 'approved')
-            ->whereYear('start_date', Carbon::now()->year)
-            ->sum(DB::raw('DATEDIFF(end_date, start_date) + 1'));
+        $usedLeave = (float) LeaveRequest::where('user_id', $user->id)
+        ->where('status', 'approved')
+        ->whereYear('start_date', Carbon::now()->year)
+        ->sum('total_days');
 
         // Lấy số đơn nghỉ phép đang chờ duyệt và bị từ chối
         $pendingRequests = LeaveRequest::where('user_id', $user->id)

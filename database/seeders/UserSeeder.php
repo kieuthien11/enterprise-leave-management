@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use App\Models\User;
 use App\Models\Department; 
 use App\Models\Position; 
+use App\Models\Workflow; 
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
@@ -74,5 +75,18 @@ class UserSeeder extends Seeder
             'position_id' => $positionGD->id,
             'hire_date' => '2026-09-01'
         ]);
+
+        $workflow = Workflow::create([
+            'name' => 'Nghỉ phép công ty',
+            'is_default' => true,
+        ]);
+
+        $workflowIT = Workflow::create([
+            'name' => 'Nghỉ phép phòng IT',
+            'department_id' => $departmentIT->id,
+            'is_default' => true,
+        ]);
+
+
     }
 }
