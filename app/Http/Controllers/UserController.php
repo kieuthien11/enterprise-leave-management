@@ -128,7 +128,7 @@ class UserController extends Controller
             // Used leave
             ->addSelect([
                 'used_leave' => LeaveRequest::selectRaw(
-                    'COALESCE(SUM(DATEDIFF(end_date, start_date) + 1), 0)'
+                    'COALESCE(SUM(total_days), 0)'
                 )
                     ->whereColumn('leave_requests.user_id', 'users.id')
                     ->where('status', 'approved')

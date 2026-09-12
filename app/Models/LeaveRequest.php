@@ -21,6 +21,7 @@ class LeaveRequest extends Model
         'submitted_at', 
         'approved_by', 
         'decision_at',
+        'total_days'
     ];
 
     // Quan hệ với User

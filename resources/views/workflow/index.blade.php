@@ -330,7 +330,7 @@
                             ${workflow.name}
                         </a>
                     </td>
-                    <td class="px-6 py-4">${workflow.description}</td>
+                    <td class="px-6 py-4">${workflow.description ?? '-'}</td>
                     <td class="px-6 py-4">${workflow.department?.name ?? '-'}</td>
                     <td class="px-6 py-4">
                         ${

@@ -12,7 +12,7 @@ class LeaveBalanceSeeder extends Seeder
     public function run(): void
     {
         // Lấy tất cả các nhân viên
-        $users = User::query()->where('role', '!=', 'admin');
+        $users = User::query()->where('role', '!=', 'admin')->get();
 
         foreach ($users as $user) {
             // Chỉ tạo leave balance cho loại nghỉ phép Annual
