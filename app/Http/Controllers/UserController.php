@@ -2,19 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\LeaveType;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\User;
 use App\Models\LeaveBalance;
+use App\Models\LeaveRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Carbon\Carbon;
 
 class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::query();
+        $query = User::query()->with('department', 'position');
 
         // ✅ Lấy user từ JWT
         $user = auth()->user();
@@ -55,7 +56,7 @@ class UserController extends Controller
             'role' => 'required|in:admin,manager,staff',
             'phone' => 'nullable|string',
             'department_id' => 'nullable|string',
-            'position' => 'nullable|string',
+            'position_id' => 'nullable|string',
             'hire_date' => 'nullable|date',
         ]);
 
@@ -66,7 +67,6 @@ class UserController extends Controller
         if (in_array($data['role'], ['staff', 'manager'])) {
             LeaveBalance::create([
                 'user_id' => $user->id,
-                'type' => LeaveType::ANNUAL,
                 'year' => now()->year,
                 'remaining_days' => 2,
             ]);
@@ -85,7 +85,7 @@ class UserController extends Controller
             'role' => 'required|in:admin,manager,staff',
             'phone' => 'nullable|string',
             'department_id' => 'nullable|string',
-            'position' => 'nullable|string',
+            'position_id' => 'nullable|string',
             'hire_date' => 'nullable|date',
         ]);
 
@@ -94,7 +94,6 @@ class UserController extends Controller
         } else {
             unset($data['password']);
         }
-
         $user->update($data);
 
         return response()->json([
@@ -108,5 +107,60 @@ class UserController extends Controller
         $user->delete();
 
         return response()->json([], 204);
+    }
+
+    public function getFollowUsers(Request $request)
+    {
+        $currentUser = auth()->user();
+        $currentYear = Carbon::now()->year;
+
+        $query = User::query()
+            ->with('position')
+            ->where('department_id', $currentUser->department_id)
+
+            // Remaining leave
+            ->addSelect([
+                'remaining_leave' => LeaveBalance::select('remaining_days')
+                    ->whereColumn('leave_balances.user_id', 'users.id')
+                    ->limit(1)
+            ])
+
+            // Used leave
+            ->addSelect([
+                'used_leave' => LeaveRequest::selectRaw(
+                    'COALESCE(SUM(DATEDIFF(end_date, start_date) + 1), 0)'
+                )
+                    ->whereColumn('leave_requests.user_id', 'users.id')
+                    ->where('status', 'approved')
+                    ->whereYear('start_date', $currentYear)
+            ])
+
+            // Pending + Processing
+            ->addSelect([
+                'pending_requests' => LeaveRequest::selectRaw('COUNT(*)')
+                    ->whereColumn('leave_requests.user_id', 'users.id')
+                    ->whereIn('status', ['pending', 'processing'])
+            ])
+
+            // Rejected
+            ->addSelect([
+                'rejected_requests' => LeaveRequest::selectRaw('COUNT(*)')
+                    ->whereColumn('leave_requests.user_id', 'users.id')
+                    ->where('status', 'rejected')
+            ]);
+
+        // Keyword search
+        $query->when($request->filled('keyword'), function ($query) use ($request) {
+            $keyword = $request->keyword;
+
+            $query->where(function ($q) use ($keyword) {
+                $q->where('name', 'like', "%{$keyword}%")
+                ->orWhere('email', 'like', "%{$keyword}%");
+            });
+        });
+
+        $users = $query->paginate(10);
+
+        return response()->json($users);
     }
 }
