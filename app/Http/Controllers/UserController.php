@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\User;
 use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
+use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Carbon\Carbon;
@@ -72,12 +73,42 @@ class UserController extends Controller
             ]);
         }
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'target_type' => 'User',
+            'target_id' => $user->id,
+            'description' => 'Tạo người dùng: ' . $user->name,
+            'old_values' => null,
+            'new_values' => [
+                'name' => $user->name,
+                'email' => $user->name,
+                'password' => '**************',
+                'role' => $user->role,
+                'phone' => $user->phone,
+                'department_id' => $user->department_id,
+                'position_id' => $user->position_id,
+                'hire_date' => $user->hire_date,
+            ],
+        ]);
+
         return response()->json([], 201);
     }
 
     public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
+
+        $oldValues = [
+            'name' => $user->name,
+            'email' => $user->name,
+            'password' => '**************',
+            'role' => $user->role,
+            'phone' => $user->phone,
+            'department_id' => $user->department_id,
+            'position_id' => $user->position_id,
+            'hire_date' => $user->hire_date,
+        ];
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -96,6 +127,23 @@ class UserController extends Controller
         }
         $user->update($data);
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'updated',
+            'target_type' => 'User',
+            'target_id' => $user->id,
+            'description' => 'Cập nhật người dùng: ' . $user->name,
+            'old_values' => $oldValues,
+            'new_values' => [
+                'name' => $user->name,
+                'password' => '**************',
+                'role' => $user->role,
+                'phone' => $user->phone,
+                'department_id' => $user->department_id,
+                'position_id' => $user->position_id,
+                'hire_date' => $user->hire_date,
+            ],
+        ]);
         return response()->json([
             'message' => 'Updated successfully'
         ]);
@@ -104,8 +152,26 @@ class UserController extends Controller
     public function destroy($id)
     {
         $user = User::findOrFail($id);
+        $oldValues = [
+            'name' => $user->name,
+            'email' => $user->name,
+            'password' => '**************',
+            'role' => $user->role,
+            'phone' => $user->phone,
+            'department_id' => $user->department_id,
+            'position_id' => $user->position_id,
+            'hire_date' => $user->hire_date,
+        ];
         $user->delete();
-
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'deleted',
+            'target_type' => 'User',
+            'target_id' => $user->id,
+            'description' => 'Xóa người dùng: ' . $user->name,
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
         return response()->json([], 204);
     }
 

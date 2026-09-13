@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LeaveType;
+use App\Models\AuditLog;
 use Illuminate\Http\Request;
 
 class LeaveTypeController extends Controller
@@ -45,12 +46,26 @@ class LeaveTypeController extends Controller
             'is_active' => ['required', 'boolean'],
         ]);
 
-        LeaveType::create([
+        $leaveType = LeaveType::create([
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
             'is_paid' => $data['is_paid'],
             'max_days' => $data['max_days'] ?? null,
             'is_active' => $data['is_active'],
+        ]);
+
+        // Audit log
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'target_type' => 'LeaveType',
+            'target_id' => $leaveType->id,
+            'description' => 'Tạo loại nghỉ phép: ' . $leaveType->name,
+            'old_values' => null,
+            'new_values' => [
+                'name' => $leaveType->name,
+                'description' => $leaveType->description,
+            ],
         ]);
 
         return response()->json([], 201);
@@ -67,6 +82,15 @@ class LeaveTypeController extends Controller
         ]);
 
         $leaveType = LeaveType::findOrFail($id);
+
+        $oldValues = [
+            'name' => $leaveType->name,
+            'description' => $leaveType->description,
+            'is_paid' => $leaveType->is_paid,
+            'max_days' => $leaveType->max_days,
+            'is_active' => $leaveType->is_active,
+        ];
+
         $leaveType->name = $request->name;
         $leaveType->description = $request->description;
         $leaveType->is_paid = $request->is_paid;
@@ -74,6 +98,23 @@ class LeaveTypeController extends Controller
         $leaveType->is_active = $request->is_active;
 
         $leaveType->save();
+
+        // Audit log
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'updated',
+            'target_type' => 'LeaveType',
+            'target_id' => $leaveType->id,
+            'description' => 'Cập nhật loại nghỉ phép: ' . $leaveType->name,
+            'old_values' => $oldValues,
+            'new_values' => [
+                'name' => $leaveType->name,
+                'description' => $leaveType->description,
+                'is_paid' => $leaveType->is_paid,
+                'max_days' => $leaveType->max_days,
+                'is_active' => $leaveType->is_active,
+            ],
+        ]);
 
         return response()->json([
             'message' => 'Updated successfully'
@@ -85,7 +126,25 @@ class LeaveTypeController extends Controller
     {
         $leaveType = LeaveType::findOrFail($id);
 
+        $oldValues = [
+            'name' => $leaveType->name,
+            'description' => $leaveType->description,
+            'is_paid' => $leaveType->is_paid,
+            'max_days' => $leaveType->max_days,
+            'is_active' => $leaveType->is_active,
+        ];
+
         $leaveType->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'deleted',
+            'target_type' => 'LeaveType',
+            'target_id' => $id,
+            'description' => 'Xóa loại nghỉ phép: ' . $leaveType->name,
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
 
         return response()->json([], 204);
     }

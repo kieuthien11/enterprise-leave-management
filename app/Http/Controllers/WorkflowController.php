@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Workflow;
 use App\Models\Department;
+use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
@@ -57,11 +58,26 @@ class WorkflowController extends Controller
             }
         }
 
-        Workflow::create([
+        $workflow = Workflow::create([
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
             'is_default' => $isDefault,
             'department_id' => $departmentId
+        ]);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'target_type' => 'Workflow',
+            'target_id' => $workflow->id,
+            'description' => 'Tạo quy trình: ' . $workflow->name,
+            'old_values' => null,
+            'new_values' => [
+                'name' => $workflow->name,
+                'description' => $workflow->description,
+                'is_default' => $workflow->is_default,
+                'department_id' => $workflow->department_id
+            ],
         ]);
 
         return response()->json([], 201);
@@ -99,6 +115,12 @@ class WorkflowController extends Controller
         }
 
         $workflow = Workflow::findOrFail($id);
+        $oldValues = [
+            'name' => $workflow->name,
+            'description' => $workflow->description,
+            'is_default' => $workflow->is_default,
+            'department_id' => $workflow->department_id
+        ];
         $workflow->name = $request->name;
         $workflow->description = $request->description;
         $workflow->is_default = $isDefault;
@@ -106,18 +128,53 @@ class WorkflowController extends Controller
 
         $workflow->save();
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'updated',
+            'target_type' => 'Workflow',
+            'target_id' => $workflow->id,
+            'description' => 'Cập nhật quy trình: ' . $workflow->name,
+            'old_values' => $oldValues,
+            'new_values' => [
+                'name' => $workflow->name,
+                'description' => $workflow->description,
+                'is_default' => $workflow->is_default,
+                'department_id' => $workflow->department_id
+            ],
+        ]);
+
         return response()->json([
             'message' => 'Updated successfully'
         ]);
     }
 
+    public function detail($id)
+    {
+        $workflow = Workflow::findOrFail($id);
+        
+        return response()->json($workflow->toArray());
+    }
 
     public function destroy($id)
     {
         $workflow = Workflow::findOrFail($id);
-
+        $oldValues = [
+            'name' => $workflow->name,
+                'description' => $workflow->description,
+                'is_default' => $workflow->is_default,
+                'department_id' => $workflow->department_id
+        ];
         $workflow->delete();
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'deleted',
+            'target_type' => 'Workflow',
+            'target_id' => $id,
+            'description' => 'Xóa quy trình: ' . $workflow->name,
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
         return response()->json([], 204);
     }
 }

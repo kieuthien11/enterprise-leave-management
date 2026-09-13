@@ -10,6 +10,7 @@ use App\Http\Controllers\PositionController;
 use App\Http\Controllers\WorkflowController;
 use App\Http\Controllers\WorkflowDetailController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\AuditLogController;
 
 Route::post('login', [AuthController::class, 'login']);
 
@@ -61,6 +62,8 @@ Route::middleware(['check.session'])->group(function () {
 
     Route::post('/chat', [ChatController::class, 'chat']);
     Route::get('/chat/history', [ChatController::class, 'history']);
+
+    Route::get('/audit-log', [AuditLogController::class, 'index']);
 });
 
 
