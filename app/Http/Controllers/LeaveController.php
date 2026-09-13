@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use App\Mail\LeaveNotifyUserMail;
 use App\Mail\NotifyUserMail;
 use Illuminate\Support\Facades\Mail;
+use App\Models\AuditLog;
 
 class LeaveController extends Controller
 {
@@ -154,7 +155,6 @@ class LeaveController extends Controller
             'status'        => 'pending', // Mặc định trạng thái chờ duyệt
         ]);
 
-        
                 
         $position = Position::query()->where('id', $user->position_id)->first();
         $leaveType = LeaveType::findOrFail($request->leave_type_id);
@@ -175,6 +175,21 @@ class LeaveController extends Controller
             $dataSend,
             $userApproval->email
         );
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'target_type' => 'LeaveRequest',
+            'target_id' => $leave->id,
+            'description' => 'Tạo đơn nghỉ phép',
+            'old_values' => null,
+            'new_values' => [
+                'status' => $leave->status,
+                'start_date' => $leave->start_date,
+                'end_date' => $leave->end_date,
+                'total_days' => $leave->total_days,
+            ],
+        ]);
 
         return response()->json([
             'message' => 'Created successfully'
@@ -253,12 +268,25 @@ class LeaveController extends Controller
         if ($leaveRequest->status !== 'pending') {
             return response()->json(['message' => 'Không thể xóa nghỉ phép. Bời vì đang xử lý'], 400);
         }
+        
+        $oldValues = $leaveRequest->toArray();
 
         ApprovalStep::query()
             ->where('leave_request_id', $leaveRequest->id)
             ->delete();
 
         $leaveRequest->delete();
+
+        // Audit log
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'deleted',
+            'target_type' => 'LeaveRequest',
+            'target_id' => $id, 
+            'description' => 'Xóa đơn nghỉ phép',
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
 
         return response()->json([], 204);
     }
@@ -340,6 +368,9 @@ class LeaveController extends Controller
                 ->where('workflow_id', $workflow->id)
                 ->where('order_by', '>', $approvalStep->level)
                 ->first();
+
+            $oldStatus = $leave->status;
+
             if ($workflowDetail) {
                 $userNextApproval = User::query()
                     ->where('department_id', $user->department_id)
@@ -384,6 +415,20 @@ class LeaveController extends Controller
             $approvalStep->action_at = now();
             $approvalStep->save();
             
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'approved',
+                'target_type' => 'LeaveRequest',
+                'target_id' => $leave->id,
+                'description' => 'Phê duyệt đơn nghỉ phép',
+                'old_values' => [
+                    'status' => $oldStatus,
+                ],
+                'new_values' => [
+                    'status' => 'approved',
+                ],
+            ]);
+
         } else {
             $leave->status = $status;
             $leave->save();
@@ -391,6 +436,20 @@ class LeaveController extends Controller
             $approvalStep->status = $status;
             $approvalStep->action_at = now();
             $approvalStep->save();
+
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'rejected',
+                'target_type' => 'LeaveRequest',
+                'target_id' => $leave->id,
+                'description' => 'Từ chối đơn nghỉ phép',
+                'old_values' => [
+                    'status' => 'processing',
+                ],
+                'new_values' => [
+                    'status' => 'rejected',
+                ],
+            ]);
         }
 
         $userRequest = User::findOrFail($leave->user_id);
