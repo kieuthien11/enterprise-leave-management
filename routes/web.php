@@ -47,4 +47,7 @@ Route::middleware(['web'])->group(function () {
         return view('workflow-detail.index');
     });
 
+    Route::get('/audit-log', function () {
+        return view('audit-log.index');
+    });
 });

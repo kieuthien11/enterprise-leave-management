@@ -52,5 +52,11 @@ const MENU_CONFIG = [
         icon: "✅",
         label: "Phê duyệt nghỉ phép",
         roles: ["manager"]
+    },
+    {
+        href: "/audit-log",
+        icon: "📜",
+        label: "Lịch sử hoạt động",
+        roles: ["admin", "manager", "staff"]
     }
 ];

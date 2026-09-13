@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Position;
+use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
@@ -32,9 +33,22 @@ class PositionController extends Controller
             'description' => ['nullable', 'string'],
         ]);
 
-        Position::create([
+        $position = Position::create([
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
+        ]);
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'target_type' => 'Position',
+            'target_id' => $position->id,
+            'description' => 'Tạo chức vụ: ' . $position->name,
+            'old_values' => null,
+            'new_values' => [
+                'name' => $position->name,
+                'description' => $position->description,
+            ],
         ]);
 
         return response()->json([], 201);
@@ -48,11 +62,29 @@ class PositionController extends Controller
         ]);
 
         $position = Position::findOrFail($id);
+
+        $oldValues = [
+            'name' => $position->name,
+            'description' => $position->description,
+        ];
+
         $position->name = $request->name;
         $position->description = $request->description;
 
         $position->save();
 
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'updated',
+            'target_type' => 'Position',
+            'target_id' => $position->id,
+            'description' => 'Cập nhật chức vụ: ' . $position->name,
+            'old_values' => $oldValues,
+            'new_values' => [
+                'name' => $position->name,
+                'description' => $position->description,
+            ],
+        ]);
         return response()->json([
             'message' => 'Updated successfully'
         ]);
@@ -62,8 +94,21 @@ class PositionController extends Controller
     public function destroy($id)
     {
         $position = Position::findOrFail($id);
-
+        $oldValues = [
+            'name' => $position->name,
+            'description' => $position->description,
+        ];
         $position->delete();
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'deleted',
+            'target_type' => 'Position',
+            'target_id' => $id,
+            'description' => 'Xóa chức vụ: ' . $position->name,
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
 
         return response()->json([], 204);
     }
