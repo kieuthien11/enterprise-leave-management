@@ -9,6 +9,7 @@ use App\Http\Controllers\LeaveTypeController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\WorkflowController;
 use App\Http\Controllers\WorkflowDetailController;
+use App\Http\Controllers\ChatController;
 
 Route::post('login', [AuthController::class, 'login']);
 
@@ -56,6 +57,9 @@ Route::middleware(['check.session'])->group(function () {
     Route::post('/workflows/{workflowId}/details', [WorkflowDetailController::class, 'store']);
     Route::put('/workflows/{workflowId}/details/{id}', [WorkflowDetailController::class, 'update']);
     Route::delete('/workflows/{workflowId}/details/{id}', [WorkflowDetailController::class, 'destroy']);
+
+    Route::post('/chat', [ChatController::class, 'chat']);
+    Route::get('/chat/history', [ChatController::class, 'history']);
 });
 
 
