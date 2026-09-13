@@ -33,6 +33,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: laravel_worker
+    restart: unless-stopped
     volumes:
       - ./app:/var/www/app
       - ./bootstrap:/var/www/bootstrap
@@ -57,6 +58,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: laravel_schedule
+    restart: unless-stopped
     volumes:
       - ./app:/var/www/app
       - ./bootstrap:/var/www/bootstrap
