@@ -50,6 +50,7 @@ Route::middleware(['check.session'])->group(function () {
 
     Route::get('/workflows', [WorkflowController::class, 'index']);
     Route::post('/workflows', [WorkflowController::class, 'store']);
+    Route::get('/workflows/{id}', [WorkflowController::class, 'detail']);
     Route::put('/workflows/{id}', [WorkflowController::class, 'update']);
     Route::delete('/workflows/{id}', [WorkflowController::class, 'destroy']);
 

@@ -1,7 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
-    <h2 class="text-2xl font-bold mb-4">Chi tiết quy trình</h2>
+    <h2 class="text-2xl font-bold mb-4">
+        Chi tiết quy trình:
+        <span id="workflowName" class="text-blue-600"></span>
+    </h2>
 
     {{-- Nút Tạo người dùng mới --}}
     <div class="mb-6 text-right">
@@ -131,6 +134,48 @@
 
     let currentKeyword = '';
     let debounceTimeout;
+
+    async function loadWorkflow() {
+        try {
+            // Lấy ID từ URL: /workflow/5/detail
+            const parts = window.location.pathname.split('/');
+            const workflowId = parts[2];
+
+            if (!workflowId) {
+                console.error('Không tìm thấy workflow ID');
+                return;
+            }
+
+            const res = await fetch(`/api/workflows/${workflowId}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (res.status === 401) {
+                window.location.href = '/login';
+                return;
+            }
+
+            if (!res.ok) {
+                throw new Error('Không thể lấy thông tin workflow');
+            }
+
+            const data = await res.json();
+
+            // Nếu API trả trực tiếp workflow
+            const workflow = data.data ?? data;
+
+            document.getElementById('workflowName').innerText =
+                workflow.name ?? '-';
+
+        } catch (error) {
+            console.error(error);
+
+            document.getElementById('workflowName').innerText = '-';
+        }
+    }
 
     async function loadDepartments(selectedId = null) {
 
@@ -355,7 +400,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
         fetchWorkflowDetails();
         loadDepartments();
-        
+        loadWorkflow();
         // Submit Ajax
         document.getElementById('createButton').addEventListener('click', async function () {
             const form = document.getElementById('createUserForm');

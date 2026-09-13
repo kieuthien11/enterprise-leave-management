@@ -110,25 +110,25 @@ class LeaveController extends Controller
         }
 
          // Tính số ngày nghỉ
-        $start = Carbon::parse($leave->start_date);
-        $end = Carbon::parse($leave->end_date);
+        $start = Carbon::parse($request->start_date);
+        $end = Carbon::parse($request->end_date);
 
         // Tính số ngày chênh lệch
         $days = $start->diffInDays($end);
 
         // Tính nửa ngày đầu
-        $startHalf = $leave->start_period === 'PM' ? 0.5 : 1;
-        $textStart = $leave->start_period === 'PM' ? 'Chiều' : 'Sáng';
+        $startHalf = $request->start_period === 'PM' ? 0.5 : 1;
+        $textStart = $request->start_period === 'PM' ? 'Chiều' : 'Sáng';
 
         // Tính nửa ngày cuối
-        $endHalf = $leave->end_period === 'AM' ? 0.5 : 1;
-        $textEnd = $leave->end_period === 'PM' ? 'Chiều' : 'Sáng';
+        $endHalf = $request->end_period === 'AM' ? 0.5 : 1;
+        $textEnd = $request->end_period === 'PM' ? 'Chiều' : 'Sáng';
 
         // Tổng ngày nghỉ
         $totalLeaveDays = 0;
         if ($start->equalTo($end)) {
             // Cùng ngày
-            $totalLeaveDays = ($leave->start_period === $leave->end_period) ? 0.5 : 1;
+            $totalLeaveDays = ($request->start_period === $request->end_period) ? 0.5 : 1;
         } else {
             $totalLeaveDays = ($days - 1) + $startHalf + $endHalf;
         }
@@ -249,6 +249,14 @@ class LeaveController extends Controller
     public function destroy($id)
     {
         $leaveRequest = LeaveRequest::findOrFail($id);
+
+        if ($leaveRequest->status !== 'pending') {
+            return response()->json(['message' => 'Không thể xóa nghỉ phép. Bời vì đang xử lý'], 400);
+        }
+
+        ApprovalStep::query()
+            ->where('leave_request_id', $leaveRequest->id)
+            ->delete();
 
         $leaveRequest->delete();
 
