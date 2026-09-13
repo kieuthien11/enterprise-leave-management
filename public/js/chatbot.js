@@ -4,7 +4,6 @@ const chatBox = document.getElementById('chatBox');
 const chatInput = document.getElementById('chatInput');
 const sendChat = document.getElementById('sendChat');
 const chatMessages = document.getElementById('chatMessages');
-const token = localStorage.getItem("token");
 
 openChat.addEventListener('click', async () => {
     chatBox.classList.remove('hidden');
@@ -32,6 +31,7 @@ chatInput.addEventListener('keydown', function (e) {
 
 async function loadChatHistory() {
     try {
+        let token = localStorage.getItem("token");
         const res = await fetch('/api/chat/history', {
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -94,7 +94,7 @@ async function sendMessage() {
     const loading = addMessage('Đang suy nghĩ...', 'bot');
 
     try {
-
+        let token = localStorage.getItem("token");
         const res = await fetch('/api/chat', {
             method: 'POST',
 
