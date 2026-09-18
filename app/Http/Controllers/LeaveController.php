@@ -56,7 +56,7 @@ class LeaveController extends Controller
             ->paginate(10); // Hiển thị 10 bản ghi mỗi trang
 
         $leaveRequests->getCollection()->transform(function ($leaveRequest) {
-            $leaveRequest->approvals = ApprovalStep::query()->with('approval')
+            $leaveRequest->approvals = ApprovalStep::query()->with('approval.position')
                 ->where('leave_request_id', $leaveRequest->id)
                 ->orderBy('level')
                 ->get()
@@ -168,7 +168,7 @@ class LeaveController extends Controller
             'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
             'totalDays' => $totalLeaveDays,
             'reason' => $reason,
-            'approveUrl' => 'http://localhost:8000/leave/approval',
+            'approveUrl' => config('app.url') . '/leave/approval',
         ];
 
         SendNotifyUserMail::dispatch(
@@ -250,7 +250,7 @@ class LeaveController extends Controller
                 $approvalStepPendingIds
             );
 
-            $leaveRequest->approvals = ApprovalStep::query()->with('approval')
+            $leaveRequest->approvals = ApprovalStep::query()->with('approval.position')
                 ->where('leave_request_id', $leaveRequest->id)
                 ->orderBy('level')
                 ->get()
@@ -263,7 +263,12 @@ class LeaveController extends Controller
 
     public function destroy($id)
     {
+        $user = Auth::user();
         $leaveRequest = LeaveRequest::findOrFail($id);
+
+        if ($leaveRequest->user_id !== $user->id) {
+            return response()->json(['message' => 'Không có quyền xóa'], 403);
+        }
 
         if ($leaveRequest->status !== 'pending') {
             return response()->json(['message' => 'Không thể xóa nghỉ phép. Bời vì đang xử lý'], 400);
@@ -464,7 +469,7 @@ class LeaveController extends Controller
             'endDate' => sprintf('%s (%s)', $leave->end_date, $textEnd),
             'totalDays' => $totalLeaveDays,
             'reason' => $leave->reason,
-            'approveUrl' => 'http://localhost:8000/leave',
+            'approveUrl' => config('app.url') . '/leave',
             'status' => $status,
         ];
 
