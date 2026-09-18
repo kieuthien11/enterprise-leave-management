@@ -131,9 +131,9 @@
 </main>
 
 </body>
-<script src="http://localhost:8000/js/menu-config.js"></script>
-<script src="http://localhost:8000/js/menu.js"></script>
-<script src="http://localhost:8000/js/chatbot.js"></script>
+<script src="{{ asset('js/menu-config.js') }}"></script>
+<script src="{{ asset('js/menu.js') }}"></script>
+<script src="{{ asset('js/chatbot.js') }}"></script>
 @yield('script')
 
 </html>
