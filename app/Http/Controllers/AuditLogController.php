@@ -18,9 +18,8 @@ class AuditLogController extends Controller
 
         $query = AuditLog::with('user')
         ->latest();
-
-        if ($user->role === 'user') {
-
+       
+        if ($user->role === 'staff') {
             $query->where(function ($q) use ($user) {
                 $q->where('user_id', $user->id)
                 ->orWhere(function ($q) use ($user) {

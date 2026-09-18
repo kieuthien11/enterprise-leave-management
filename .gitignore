@@ -23,3 +23,7 @@ yarn-error.log
 .env
 .editorconfig
 bootstrap/cache
+public/.htaccess
+public/favicon.ico
+public/robots.txt
+storage/logs
