@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api();
         $middleware->alias([
             'check.session' => \App\Http\Middleware\CheckSession::class,
+            'role' => \App\Http\Middleware\RoleMiddleware::class,
         ]);
 
     })

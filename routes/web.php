@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\GoogleAuthController;
 
 Route::middleware(['web'])->group(function () {
     Route::get('/', function () {
@@ -50,4 +51,19 @@ Route::middleware(['web'])->group(function () {
     Route::get('/audit-log', function () {
         return view('audit-log.index');
     });
+});
+
+
+Route::get('/auth/google', [
+    GoogleAuthController::class,
+    'redirect'
+]);
+
+Route::get('/auth/google/callback', [
+    GoogleAuthController::class,
+    'callback'
+]);
+
+Route::get('/auth/google/success', function () {
+    return view('auth.google-success');
 });

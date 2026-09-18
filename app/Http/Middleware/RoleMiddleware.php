@@ -7,11 +7,14 @@ use Illuminate\Http\Request;
 
 class RoleMiddleware
 {
-    public function handle(Request $request, Closure $next, $role)
+    public function handle(Request $request, Closure $next, ...$roles)
     {
-        if (auth()->check() && auth()->user()->role !== $role) {
-            // Redirect or return an error response if not admin
-            return redirect('/'); // or show a 403 forbidden page
+        $user = auth()->user();
+
+        if (!$user || !in_array($user->role, $roles)) {
+            return response()->json([
+                'message' => 'Bạn không có quyền thực hiện thao tác này.'
+            ], 403);
         }
 
         return $next($request);

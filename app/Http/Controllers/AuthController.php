@@ -81,7 +81,7 @@ class AuthController extends Controller
     public function me()
     {
         $user = JWTAuth::parseToken()->authenticate();
-
+        $user = User::query()->with('position', 'department')->where('id', $user->id)->first();
         return response()->json([
             'data' => $user
         ]);
