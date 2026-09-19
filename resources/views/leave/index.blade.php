@@ -258,36 +258,7 @@
                             </td>
                             
                             <td class="px-6 py-4">${leave.leave_type.name}</td>
-                            <td class="px-6 py-4">
-                                ${
-                                    leave.approvals?.length
-                                        ? leave.approvals.map(approval => `
-                                            <div class="flex items-center gap-2 mb-1">
-                                                <span class="font-medium">
-                                                    ${approval.approval?.name ?? '-'}
-                                                </span>
-
-                                                <span class="text-xs px-2 py-1 rounded-full
-                                                    ${
-                                                        approval.status === 'approved'
-                                                            ? 'bg-green-100 text-green-700'
-                                                            : approval.status === 'rejected'
-                                                                ? 'bg-red-100 text-red-700'
-                                                                : 'bg-yellow-100 text-yellow-700'
-                                                    }">
-                                                    ${
-                                                        approval.status === 'approved'
-                                                            ? 'Đã duyệt'
-                                                            : approval.status === 'rejected'
-                                                                ? 'Từ chối'
-                                                                : 'Đang chờ'
-                                                    }
-                                                </span>
-                                            </div>
-                                        `).join('')
-                                        : '-'
-                                }
-                            </td>
+                            <td class="px-6 py-4"> ${ leave.approvals?.length ? leave.approvals.map(approval => ` <div class="flex items-center justify-between gap-4 py-2"> <!-- Người phê duyệt --> <div class="flex items-center gap-3 min-w-0"> <!-- Avatar --> <div class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center text-sm font-semibold text-gray-700 flex-shrink-0"> ${ approval.approval?.name ? approval.approval.name.charAt(0).toUpperCase() : '?' } </div> <!-- Thông tin --> <div class="min-w-0"> <div class="font-semibold text-gray-900 truncate"> ${approval.approval?.name ?? '-'} </div> <div class="mt-1"> <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-medium"> ${approval.approval?.position?.name ?? 'Chưa có chức vụ'} </span> </div> </div> </div> <!-- Trạng thái --> <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${ approval.status === 'approved' ? 'bg-green-100 text-green-700' : approval.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700' }"> <span class="w-1.5 h-1.5 rounded-full mr-1.5 ${ approval.status === 'approved' ? 'bg-green-500' : approval.status === 'rejected' ? 'bg-red-500' : 'bg-yellow-500' }"> </span> ${ approval.status === 'approved' ? 'Đã duyệt' : approval.status === 'rejected' ? 'Từ chối' : 'Đang chờ' } </span> </div> `).join('') : '<span class="text-gray-400">-</span>' } </td>
                             <td class="px-6 py-4 text-center">${renderStatus(leave.status)}</td>
                             <td class="px-6 py-4 text-center">
                                 <button class="bg-blue-500 text-white px-3 py-1 rounded"
@@ -342,28 +313,43 @@
             const approverElement = document.getElementById('modalApprover');
 
             if (leave.approvals?.length) {
-                approverElement.innerHTML = leave.approvals.map(approval => `
-                    <div class="flex items-center justify-between py-1">
-                        <span class="font-medium text-gray-700">
-                            ${approval.approval?.name ?? '-'}
-                        </span>
+                approverElement.innerHTML = leave.approvals.map((approval, index) => `
+                    <div class="grid grid-cols-[1fr_180px_110px] items-center gap-4 py-2 border-b last:border-b-0">
 
-                        <span class="text-xs px-2 py-1 rounded-full
-                            ${
-                                approval.status === 'approved'
-                                    ? 'bg-green-100 text-green-700'
-                                    : approval.status === 'rejected'
-                                        ? 'bg-red-100 text-red-700'
-                                        : 'bg-yellow-100 text-yellow-700'
-                            }">
-                            ${
-                                approval.status === 'approved'
-                                    ? 'Đã duyệt'
-                                    : approval.status === 'rejected'
-                                        ? 'Từ chối'
-                                        : 'Đang chờ'
-                            }
-                        </span>
+                        <!-- Người phê duyệt -->
+                        <div class="min-w-0">
+                            <div class="font-medium text-gray-700 truncate">
+                                ${approval.approval?.name ?? '-'}
+                            </div>
+                        </div>
+
+                        <!-- Chức vụ -->
+                        <div class="min-w-0">
+                            <span class="text-sm font-medium text-blue-700 truncate block">
+                                ${approval.approval?.position?.name ?? 'Chưa có chức vụ'}
+                            </span>
+                        </div>
+
+                        <!-- Trạng thái -->
+                        <div class="flex justify-end">
+                            <span class="text-xs px-2 py-1 rounded-full min-w-[90px] text-center
+                                ${
+                                    approval.status === 'approved'
+                                        ? 'bg-green-100 text-green-700'
+                                        : approval.status === 'rejected'
+                                            ? 'bg-red-100 text-red-700'
+                                            : 'bg-yellow-100 text-yellow-700'
+                                }">
+                                ${
+                                    approval.status === 'approved'
+                                        ? 'Đã duyệt'
+                                        : approval.status === 'rejected'
+                                            ? 'Từ chối'
+                                            : 'Đang chờ'
+                                }
+                            </span>
+                        </div>
+
                     </div>
                 `).join('');
             } else {
