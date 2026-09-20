@@ -19,7 +19,7 @@
         {{-- Vai trò --}}
         <select
             id="roleSelect"
-            class="px-4 py-2 border border-gray-300 rounded-lg"
+            class="px-4 py-2 border border-gray-300 rounded-lg hidden"
         >
             <option value="">Tất cả vai trò</option>
         </select>
@@ -229,6 +229,18 @@
     let currentFromDate = '';
     let currentToDate = '';
 
+    
+    const targetName = {
+        'LeaveRequest': 'Đơn nghỉ phép',
+        'User': 'Người dùng',
+        'Workflow': 'Quy trình',
+        'WorkflowDetail': 'Chi tiết quy trình',
+        'LeaveType': 'Loại nghỉ phép',
+        'LeaveBalance': 'Số ngày phép',
+        'Position': 'Chức vụ',
+        'Department': 'Phòng ban',
+    };
+
     async function loadUsers(
         page = 1,
         keyword = currentKeyword,
@@ -284,17 +296,6 @@
             const tbody = document.getElementById("userTableBody");
 
             tbody.innerHTML = "";
-
-            const targetName = {
-                'LeaveRequest': 'Đơn nghỉ phép',
-                'User': 'Người dùng',
-                'Workflow': 'Quy trình',
-                'WorkflowDetail': 'Chi tiết quy trình',
-                'LeaveType': 'Loại nghỉ phép',
-                'LeaveBalance': 'Số ngày phép',
-                'Position': 'Chức vụ',
-                'Department': 'Phòng ban',
-            };
 
             auditLogs.forEach((log, index) => {
 
@@ -409,18 +410,27 @@
 
         const select = document.getElementById('roleSelect');
 
+        if (!select) return;
+
+        // Staff không cần filter role
+        if (userRole === 'staff') {
+            select.classList.add('hidden');
+            currentRole = '';
+            return;
+        }
+
+        // Admin / Manager hiển thị filter
+        select.classList.remove('hidden');
+
         const roleOptions = {
             admin: [
                 { value: 'admin', text: 'Quản trị viên' },
                 { value: 'manager', text: 'Quản lý' },
-                { value: 'user', text: 'Nhân viên' }
+                { value: 'staff', text: 'Nhân viên' }
             ],
             manager: [
                 { value: 'manager', text: 'Quản lý' },
-                { value: 'user', text: 'Nhân viên' }
-            ],
-            user: [
-                { value: 'user', text: 'Nhân viên' }
+                { value: 'staff', text: 'Nhân viên' }
             ]
         };
 
@@ -476,11 +486,6 @@
                 text: 'Xóa',
                 class: 'bg-red-100 text-red-700'
             },
-
-            adjusted: {
-                text: 'Điều chỉnh',
-                class: 'bg-purple-100 text-purple-700'
-            }
         };
 
         const item = actions[action] ?? {
@@ -520,7 +525,7 @@
                     </span>
                 `;
 
-            case 'user':
+            case 'staff':
                 return `
                     <span class="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
                         Nhân viên
@@ -544,6 +549,11 @@
     */
 
     function openAuditDetail(log) {
+        
+        const target =
+        targetName[log.target_type] ??
+        log.target_type ??
+        '-';
 
         document.getElementById('auditUser').innerText =
             `${log.user?.name ?? '-'} (${log.user?.email ?? '-'})`;
@@ -552,7 +562,7 @@
             renderAction(log.action);
 
         document.getElementById('auditTarget').innerText =
-            `${log.target_type ?? '-'} #${log.target_id ?? '-'}`;
+        `${target} #${log.target_id ?? '-'}`;
 
         document.getElementById('auditDescription').innerText =
             log.description ?? '-';
