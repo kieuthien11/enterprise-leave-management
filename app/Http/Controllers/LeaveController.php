@@ -32,38 +32,108 @@ class LeaveController extends Controller
     {
         $user = Auth::user();
 
-        // Lấy keyword và status từ query string
         $keyword = $request->input('keyword');
         $status = $request->input('status');
+        $leaveTypeId = $request->input('leave_type_id');
+        $fromDate = $request->input('from_date');
+        $toDate = $request->input('to_date');
 
-        // Query đơn nghỉ phép theo user hiện tại + lọc theo keyword & status nếu có
-        $leaveRequests = LeaveRequest::with('approver', 'leaveType')
+        $leaveRequests = LeaveRequest::query()
+            ->with([
+                'leaveType',
+            ])
             ->where('user_id', $user->id)
+
+            // Tìm kiếm
             ->when($keyword, function ($query, $keyword) {
-                return $query->where(function ($q) use ($keyword) {
-                    $q->where('type', 'like', "%{$keyword}%")
-                      ->orWhere('start_date', 'like', "%{$keyword}%")
-                      ->orWhere('end_date', 'like', "%{$keyword}%")
-                      ->orWhere('reason', 'like', "%{$keyword}%")
-                      ->orWhereHas('approver', function ($subQuery) use ($keyword) {
-                          $subQuery->where('name', 'like', "%{$keyword}%");
-                      });
+                $query->where(function ($q) use ($keyword) {
+
+                    // Tên loại nghỉ
+                    $q->whereHas('leaveType', function ($leaveTypeQuery) use ($keyword) {
+                        $leaveTypeQuery->where(
+                            'name',
+                            'like',
+                            "%{$keyword}%"
+                        );
+                    })
+
+                    // Tên nhân viên
+                    ->orWhereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where(
+                            'name',
+                            'like',
+                            "%{$keyword}%"
+                        );
+                    })
+
+                    // Ngày bắt đầu
+                    ->orWhere('start_date', 'like', "%{$keyword}%")
+
+                    // Ngày kết thúc
+                    ->orWhere('end_date', 'like', "%{$keyword}%")
+
+                    // Lý do
+                    ->orWhere('reason', 'like', "%{$keyword}%");
                 });
             })
-            ->when($status, function ($query, $status) {
-                return $query->where('status', $status);
-            })
-            ->paginate(10); // Hiển thị 10 bản ghi mỗi trang
 
-        $leaveRequests->getCollection()->transform(function ($leaveRequest) {
-            $leaveRequest->approvals = ApprovalStep::query()->with('approval.position')
-                ->where('leave_request_id', $leaveRequest->id)
-                ->orderBy('level')
-                ->get()
+            // Lọc trạng thái
+            ->when($status, function ($query, $status) {
+                $query->where('status', $status);
+            })
+
+            // Lọc loại nghỉ phép
+            ->when($leaveTypeId, function ($query, $leaveTypeId) {
+                $query->where('leave_type_id', $leaveTypeId);
+            })
+
+            // Có cả từ ngày và đến ngày
+            ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+                $query->whereDate('start_date', '<=', $toDate)
+                    ->whereDate('end_date', '>=', $fromDate);
+            })
+
+            // Chỉ có từ ngày
+            ->when($fromDate && !$toDate, function ($query) use ($fromDate) {
+                $query->whereDate('end_date', '>=', $fromDate);
+            })
+
+            // Chỉ có đến ngày
+            ->when(!$fromDate && $toDate, function ($query) use ($toDate) {
+                $query->whereDate('start_date', '<=', $toDate);
+            })
+
+            ->orderByDesc('created_at')
+            ->paginate(10);
+
+        /*
+        * Lấy tất cả approval steps của các đơn
+        * trong trang hiện tại.
+        */
+        $leaveRequestIds = $leaveRequests
+            ->getCollection()
+            ->pluck('id');
+
+        $approvals = ApprovalStep::query()
+            ->with('approval.position')
+            ->whereIn('leave_request_id', $leaveRequestIds)
+            ->orderBy('level')
+            ->get()
+            ->groupBy('leave_request_id');
+
+        /*
+        * Gắn approvals vào từng leave request
+        */
+        $leaveRequests->getCollection()->transform(function ($leaveRequest) use ($approvals) {
+
+            $leaveRequest->approvals = $approvals
+                ->get($leaveRequest->id, collect())
+                ->values()
                 ->toArray();
 
             return $leaveRequest;
         });
+
         return response()->json($leaveRequests);
     }
 
@@ -200,64 +270,161 @@ class LeaveController extends Controller
     public function getApprovalList(Request $request)
     {
         $user = Auth::user();
-        // Lấy keyword và status từ query string
+
+        // Filter
         $keyword = $request->input('keyword');
         $status = $request->input('status');
-        $approvalStepIds = [];
-        $approvalStepPendingIds = [];
-        $approvalSteps = ApprovalStep::query()->where('approved_by', $user->id)->get();
-        foreach ($approvalSteps as $approvalStep) {
-            $approvalStepIds[] = $approvalStep->leave_request_id;
-            if ($approvalStep->status === 'pending') {
-                $approvalStepPendingIds[] = $approvalStep->leave_request_id;
-            }
-        }
+        $leaveTypeId = $request->input('leave_type_id');
+        $fromDate = $request->input('from_date');
+        $toDate = $request->input('to_date');
 
-        // Query đơn nghỉ phép theo user hiện tại + lọc theo keyword & status nếu có
+        /*
+        |--------------------------------------------------------------------------
+        | Lấy các đơn mà user hiện tại là người phê duyệt
+        |--------------------------------------------------------------------------
+        */
+        $approvalSteps = ApprovalStep::query()
+            ->where('approved_by', $user->id)
+            ->get();
+
+        $approvalStepIds = $approvalSteps
+            ->pluck('leave_request_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        $approvalStepPendingIds = $approvalSteps
+            ->where('status', 'pending')
+            ->pluck('leave_request_id')
+            ->unique()
+            ->values()
+            ->toArray();
+
+        /*
+        |--------------------------------------------------------------------------
+        | Query Leave Requests
+        |--------------------------------------------------------------------------
+        */
         $leaveRequests = LeaveRequest::query()
-        ->with('user', 'leaveType')
-        ->whereIn('id', $approvalStepIds)
+            ->with([
+                'user',
+                'leaveType',
+            ])
 
-        ->when($keyword, function ($query, $keyword) {
-            return $query->where(function ($q) use ($keyword) {
+            ->whereIn('id', $approvalStepIds)
 
-                // Search tên loại nghỉ phép
-                $q->whereHas('leaveType', function ($leaveTypeQuery) use ($keyword) {
-                    $leaveTypeQuery->where('name', 'like', "%{$keyword}%");
-                })
+            // Search
+            ->when($keyword, function ($query, $keyword) {
+                $query->where(function ($q) use ($keyword) {
 
-                // Search tên user
-                ->orWhereHas('user', function ($userQuery) use ($keyword) {
-                    $userQuery->where('name', 'like', "%{$keyword}%");
-                })
+                    // Tên loại nghỉ
+                    $q->whereHas('leaveType', function ($leaveTypeQuery) use ($keyword) {
+                        $leaveTypeQuery->where(
+                            'name',
+                            'like',
+                            "%{$keyword}%"
+                        );
+                    })
 
-                // Search các field của leave_requests
-                ->orWhere('start_date', 'like', "%{$keyword}%")
-                ->orWhere('end_date', 'like', "%{$keyword}%")
-                ->orWhere('reason', 'like', "%{$keyword}%");
-            });
-        })
+                    // Tên nhân viên
+                    ->orWhereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where(
+                            'name',
+                            'like',
+                            "%{$keyword}%"
+                        );
+                    })
 
-        ->when($status, function ($query, $status) {
-            return $query->where('status', $status);
-        })
+                    // Ngày bắt đầu
+                    ->orWhere('start_date', 'like', "%{$keyword}%")
 
-        ->paginate(10);
+                    // Ngày kết thúc
+                    ->orWhere('end_date', 'like', "%{$keyword}%")
 
-        $leaveRequests->getCollection()->transform(function ($leaveRequest) use ($approvalStepPendingIds) {
+                    // Lý do
+                    ->orWhere('reason', 'like', "%{$keyword}%");
+                });
+            })
+
+            // Status
+            ->when($status, function ($query, $status) {
+                $query->where('status', $status);
+            })
+
+            // Loại nghỉ phép
+            ->when($leaveTypeId, function ($query, $leaveTypeId) {
+                $query->where('leave_type_id', $leaveTypeId);
+            })
+
+            /*
+            |--------------------------------------------------------------------------
+            | Filter khoảng ngày
+            |
+            | Đơn nghỉ được xem là nằm trong khoảng nếu:
+            |
+            | start_date <= to_date
+            | AND
+            | end_date >= from_date
+            |
+            |--------------------------------------------------------------------------
+            */
+            ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+                $query->whereDate('start_date', '<=', $toDate)
+                    ->whereDate('end_date', '>=', $fromDate);
+            })
+
+            // Chỉ nhập Từ ngày
+            ->when($fromDate && !$toDate, function ($query) use ($fromDate) {
+                $query->whereDate('end_date', '>=', $fromDate);
+            })
+
+            // Chỉ nhập Đến ngày
+            ->when(!$fromDate && $toDate, function ($query) use ($toDate) {
+                $query->whereDate('start_date', '<=', $toDate);
+            })
+
+            ->orderByDesc('created_at')
+            ->paginate(10);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Load approvals
+        |--------------------------------------------------------------------------
+        */
+        $leaveRequestIds = $leaveRequests
+            ->getCollection()
+            ->pluck('id');
+
+        $approvals = ApprovalStep::query()
+            ->with('approval.position')
+            ->whereIn('leave_request_id', $leaveRequestIds)
+            ->orderBy('level')
+            ->get()
+            ->groupBy('leave_request_id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Transform
+        |--------------------------------------------------------------------------
+        */
+        $leaveRequests->getCollection()->transform(function ($leaveRequest) use (
+            $approvalStepPendingIds,
+            $approvals
+        ) {
+
             $leaveRequest->is_approval = in_array(
                 $leaveRequest->id,
                 $approvalStepPendingIds
             );
 
-            $leaveRequest->approvals = ApprovalStep::query()->with('approval.position')
-                ->where('leave_request_id', $leaveRequest->id)
-                ->orderBy('level')
-                ->get()
+            $leaveRequest->approvals = $approvals
+                ->get($leaveRequest->id, collect())
+                ->values()
                 ->toArray();
 
             return $leaveRequest;
         });
+
         return response()->json($leaveRequests);
     }
 
